@@ -10,6 +10,7 @@ CmvPlatform es un proyecto independiente. Solo comparte con Codelabs los subdomi
 - Cada módulo es dueño de su tabla DynamoDB (`cmv-{ambiente}-{módulo}`). IAM limita cada Lambda a su propia tabla.
 - Los módulos solo se invocan desde el BFF o desde los llamadores autorizados por IAM, por eso aceptan el contexto del sobre `module-invocation.v1`. Riesgo residual: un módulo comprometido podría falsificar ese contexto.
 - `import-linter` hace cumplir las capas, la independencia entre módulos y la prohibición de dependencias de infraestructura en `domain` y `application`.
+- Los adaptadores simulados viven solo en `adapters/simulated/`. El empaquetado de producción excluye esa carpeta y el simulador nunca concede permisos fuera de DEV.
 - Cada módulo declara en `module.toml` qué contratos consume; la CI usa ese archivo para probar el módulo afectado y sus consumidores.
 
 ## Matriz de módulos

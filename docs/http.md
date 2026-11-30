@@ -46,7 +46,7 @@ Invitar por cédula responde siempre 201 con la invitación `Pending`, exista o 
 
 ## Errores
 
-- Formato RFC 9457 con `application/problem+json`: `type` (`urn:cmvplatform:problem:<código>`), `title`, `status`, `detail`, `code` y `requestId`. La validación por campo agrega `errors` con `field`, `code` y `message`.
+- Formato RFC 9457 con `application/problem+json`: `type` (`urn:cmvplatform:problem:<código en kebab-case>`, por ejemplo `urn:cmvplatform:problem:idempotency-key-reused` para `IDEMPOTENCY_KEY_REUSED`), `title`, `status`, `detail`, `code` y `requestId`. La validación por campo agrega `errors` con `field`, `code` y `message`.
 - La app decide solo con `code`.
 - Cada módulo define sus errores de negocio en Python; el adaptador HTTP del BFF los traduce.
 - API Gateway HTTP genera respuestas `{"message": ...}` que no se pueden personalizar. El cliente de React Native las normaliza a `GATEWAY_UNAUTHORIZED`, `GATEWAY_THROTTLED` y `GATEWAY_UNAVAILABLE`, y toma el `requestId` de `apigw-requestid`.
