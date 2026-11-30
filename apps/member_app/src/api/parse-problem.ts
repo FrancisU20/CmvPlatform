@@ -22,8 +22,11 @@ function fieldErrors(value: JsonValue | undefined): readonly FieldError[] | null
   if (value === undefined) {
     return [];
   }
-  const parsed = Array.isArray(value) ? value.map(asFieldError) : [null];
-  return parsed.every((error) => error !== null) ? parsed.filter((error) => error !== null) : null;
+  if (!Array.isArray(value)) {
+    return null;
+  }
+  const parsed = value.map(asFieldError);
+  return parsed.some((error) => error === null) ? null : parsed.filter((error): error is FieldError => error !== null);
 }
 
 function readJson(body: string): JsonValue | undefined {

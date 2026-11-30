@@ -20,7 +20,7 @@ async function normalized(response: Response) {
   { status: 503, message: "Service Unavailable", code: "GATEWAY_UNAVAILABLE" },
   { status: 504, message: "Endpoint request timed out", code: "GATEWAY_UNAVAILABLE" },
 ].forEach(({ status, message, code }) => {
-  test(`normalizeProblem_gateway${String(status)}_returnsStableCodeAndRequestId`, async () => {
+  void test(`normalizeProblem_gateway${String(status)}_returnsStableCodeAndRequestId`, async () => {
     const problem = await normalized(gatewayResponse(status, JSON.stringify({ message })));
 
     assert.equal(problem.code, code);
@@ -30,7 +30,7 @@ async function normalized(response: Response) {
   });
 });
 
-test("normalizeProblem_problemDetailsBody_keepsBackendProblem", async () => {
+void test("normalizeProblem_problemDetailsBody_keepsBackendProblem", async () => {
   const body = {
     type: "urn:cmvplatform:problem:idempotency-key-reused",
     title: "Clave reutilizada",
@@ -45,7 +45,7 @@ test("normalizeProblem_problemDetailsBody_keepsBackendProblem", async () => {
   assert.deepEqual(problem, body);
 });
 
-test("normalizeProblem_malformedProblemBody_fallsBackToGatewayCode", async () => {
+void test("normalizeProblem_malformedProblemBody_fallsBackToGatewayCode", async () => {
   const problem = await normalized(gatewayResponse(502, "{", "application/problem+json"));
 
   assert.equal(problem.code, "GATEWAY_UNAVAILABLE");
