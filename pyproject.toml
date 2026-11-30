@@ -146,6 +146,10 @@ forbidden_modules = [
     "botocore",
     "aws_lambda_powertools",
     "opentelemetry",
+    "jsonschema",
+    "yaml",
+    "aws_cdk",
+    "constructs",
 ]
 allow_indirect_imports = true
 
