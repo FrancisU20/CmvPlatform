@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cmvplatform:messaging:envelope:event-envelope:v1",
+  "title": "EventEnvelope",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "eventId",
+    "eventType",
+    "eventVersion",
+    "occurredAt",
+    "originRequestId",
+    "payload",
+    "producer",
+    "tenantId",
+    "traceparent",
+    "version"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "eventId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "eventType": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Za-z]{2,80}$"
+    },
+    "eventVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "producer": {
+      "enum": [
+        "organizations",
+        "people",
+        "households",
+        "document_verification"
+      ]
+    },
+    "tenantId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "originRequestId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "traceparent": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$"
+    },
+    "payload": {
+      "type": "object"
+    }
+  },
+  "examples": [
+    {
+      "version": 1,
+      "eventId": "6f1b8d0e-0000-4000-8000-000000000061",
+      "eventType": "HouseholdMemberJoined",
+      "eventVersion": 1,
+      "producer": "households",
+      "tenantId": "6f1b8d0e-0000-4000-8000-000000000001",
+      "occurredAt": "2026-11-30T12:00:00.000Z",
+      "originRequestId": "synthetic-request-1",
+      "traceparent": null,
+      "payload": {
+        "tenantId": "6f1b8d0e-0000-4000-8000-000000000001",
+        "householdId": "6f1b8d0e-0000-4000-8000-000000000041",
+        "personId": "6f1b8d0e-0000-4000-8000-000000000021",
+        "role": "Manager"
+      }
+    }
+  ]
+}
