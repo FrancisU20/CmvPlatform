@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cmvplatform:households:event:invitation-notification-requested:v1",
+  "title": "InvitationNotificationRequested",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "generation",
+    "invitationId",
+    "tenantId"
+  ],
+  "properties": {
+    "tenantId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "invitationId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "generation": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "examples": [
+    {
+      "tenantId": "6f1b8d0e-0000-4000-8000-000000000001",
+      "invitationId": "6f1b8d0e-0000-4000-8000-000000000051",
+      "generation": 1
+    }
+  ]
+}

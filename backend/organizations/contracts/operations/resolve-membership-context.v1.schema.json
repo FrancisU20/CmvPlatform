@@ -1,0 +1,170 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cmvplatform:organizations:operation:resolve-membership-context:v1",
+  "title": "ResolveMembershipContext",
+  "$ref": "#/$defs/request",
+  "examples": [
+    {
+      "tenantId": "6f1b8d0e-0000-4000-8000-000000000001",
+      "personId": "6f1b8d0e-0000-4000-8000-000000000021",
+      "siteId": "6f1b8d0e-0000-4000-8000-000000000011"
+    }
+  ],
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tenantId",
+        "personId"
+      ],
+      "properties": {
+        "tenantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "personId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "siteId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "activeSiteId",
+        "grants",
+        "membershipStatus",
+        "personId",
+        "primarySiteId",
+        "tenantId"
+      ],
+      "properties": {
+        "tenantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "personId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "membershipStatus": {
+          "enum": [
+            "Pending",
+            "PendingGuardianConsent",
+            "Active",
+            "Withdrawn"
+          ]
+        },
+        "activeSiteId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "primarySiteId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "grants": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "actions",
+              "scope"
+            ],
+            "properties": {
+              "scope": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "resourceId",
+                  "resourceType",
+                  "siteId"
+                ],
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "Organization",
+                      "Site",
+                      "Resource"
+                    ]
+                  },
+                  "siteId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "resourceType": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "Household",
+                      null
+                    ]
+                  },
+                  "resourceId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  }
+                }
+              },
+              "actions": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z]+(\\.[a-z]+)+$"
+                },
+                "uniqueItems": true
+              }
+            }
+          }
+        }
+      },
+      "examples": [
+        {
+          "tenantId": "6f1b8d0e-0000-4000-8000-000000000001",
+          "personId": "6f1b8d0e-0000-4000-8000-000000000021",
+          "membershipStatus": "Active",
+          "activeSiteId": "6f1b8d0e-0000-4000-8000-000000000011",
+          "primarySiteId": "6f1b8d0e-0000-4000-8000-000000000011",
+          "grants": [
+            {
+              "scope": {
+                "kind": "Site",
+                "siteId": "6f1b8d0e-0000-4000-8000-000000000011",
+                "resourceType": null,
+                "resourceId": null
+              },
+              "actions": [
+                "people.read.detail"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

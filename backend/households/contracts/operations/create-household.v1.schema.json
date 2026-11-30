@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cmvplatform:households:operation:create-household:v1",
+  "title": "CreateHousehold",
+  "$ref": "#/$defs/request",
+  "examples": [
+    {
+      "tenantId": "6f1b8d0e-0000-4000-8000-000000000001",
+      "personId": "6f1b8d0e-0000-4000-8000-000000000021",
+      "name": "Hogar Sintético"
+    }
+  ],
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "personId",
+        "tenantId"
+      ],
+      "properties": {
+        "tenantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "personId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "householdId"
+      ],
+      "properties": {
+        "householdId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "examples": [
+        {
+          "householdId": "6f1b8d0e-0000-4000-8000-000000000041"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cmvplatform:organizations:operation:get-membership-sites:v1",
+  "title": "GetMembershipSites",
+  "$ref": "#/$defs/request",
+  "examples": [
+    {
+      "tenantId": "6f1b8d0e-0000-4000-8000-000000000001",
+      "personIds": [
+        "6f1b8d0e-0000-4000-8000-000000000021"
+      ]
+    }
+  ],
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "personIds",
+        "tenantId"
+      ],
+      "properties": {
+        "tenantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "personIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true
+        }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "items"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "personId",
+              "primarySiteId"
+            ],
+            "properties": {
+              "personId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "primarySiteId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              }
+            }
+          }
+        }
+      },
+      "examples": [
+        {
+          "items": [
+            {
+              "personId": "6f1b8d0e-0000-4000-8000-000000000021",
+              "primarySiteId": "6f1b8d0e-0000-4000-8000-000000000011"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

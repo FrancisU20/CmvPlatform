@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cmvplatform:households:event:dependent-person-requested:v1",
+  "title": "DependentPersonRequested",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dependentAdditionId",
+    "householdId",
+    "tenantId"
+  ],
+  "properties": {
+    "tenantId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "dependentAdditionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "householdId": {
+      "type": "string",
+      "format": "uuid"
+    }
+  },
+  "examples": [
+    {
+      "tenantId": "6f1b8d0e-0000-4000-8000-000000000001",
+      "dependentAdditionId": "6f1b8d0e-0000-4000-8000-000000000061",
+      "householdId": "6f1b8d0e-0000-4000-8000-000000000041"
+    }
+  ]
+}

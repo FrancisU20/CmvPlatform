@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cmvplatform:people:event:person-registered-in-tenant:v1",
+  "title": "PersonRegisteredInTenant",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "personId",
+    "processReference",
+    "tenantId"
+  ],
+  "properties": {
+    "tenantId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "personId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "processReference": {
+      "type": "string",
+      "format": "uuid"
+    }
+  },
+  "examples": [
+    {
+      "tenantId": "6f1b8d0e-0000-4000-8000-000000000001",
+      "personId": "6f1b8d0e-0000-4000-8000-000000000021",
+      "processReference": "6f1b8d0e-0000-4000-8000-000000000061"
+    }
+  ]
+}

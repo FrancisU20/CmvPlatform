@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cmvplatform:households:event:household-member-joined:v1",
+  "title": "HouseholdMemberJoined",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "householdId",
+    "personId",
+    "role",
+    "tenantId"
+  ],
+  "properties": {
+    "tenantId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "householdId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "personId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "role": {
+      "enum": [
+        "Manager",
+        "Member",
+        "Dependent"
+      ]
+    }
+  },
+  "examples": [
+    {
+      "tenantId": "6f1b8d0e-0000-4000-8000-000000000001",
+      "householdId": "6f1b8d0e-0000-4000-8000-000000000041",
+      "personId": "6f1b8d0e-0000-4000-8000-000000000021",
+      "role": "Manager"
+    }
+  ]
+}

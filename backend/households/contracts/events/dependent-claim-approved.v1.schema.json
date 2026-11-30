@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cmvplatform:households:event:dependent-claim-approved:v1",
+  "title": "DependentClaimApproved",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "accountId",
+    "claimId",
+    "personId",
+    "tenantId"
+  ],
+  "properties": {
+    "tenantId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "claimId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "personId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "accountId": {
+      "type": "string",
+      "format": "uuid"
+    }
+  },
+  "examples": [
+    {
+      "tenantId": "6f1b8d0e-0000-4000-8000-000000000001",
+      "claimId": "6f1b8d0e-0000-4000-8000-000000000061",
+      "personId": "6f1b8d0e-0000-4000-8000-000000000022",
+      "accountId": "6f1b8d0e-0000-4000-8000-000000000031"
+    }
+  ]
+}
