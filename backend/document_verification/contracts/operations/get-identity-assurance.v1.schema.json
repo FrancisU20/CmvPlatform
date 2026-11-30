@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cmvplatform:document_verification:operation:get-identity-assurance:v1",
+  "title": "GetIdentityAssurance",
+  "$ref": "#/$defs/request",
+  "examples": [
+    {
+      "accountId": "6f1b8d0e-0000-4000-8000-000000000031"
+    }
+  ],
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "accountId"
+      ],
+      "properties": {
+        "accountId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "holderStatus",
+        "isAdultToday",
+        "verifiedFamilyName",
+        "verifiedGivenName",
+        "verifier"
+      ],
+      "properties": {
+        "holderStatus": {
+          "enum": [
+            "Unverified",
+            "Pending",
+            "Confirmed"
+          ]
+        },
+        "verifier": {
+          "enum": [
+            "None",
+            "Simulated"
+          ]
+        },
+        "isAdultToday": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "verifiedGivenName": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 80
+        },
+        "verifiedFamilyName": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 80
+        }
+      },
+      "examples": [
+        {
+          "holderStatus": "Pending",
+          "verifier": "None",
+          "isAdultToday": null,
+          "verifiedGivenName": null,
+          "verifiedFamilyName": null
+        }
+      ]
+    }
+  }
+}

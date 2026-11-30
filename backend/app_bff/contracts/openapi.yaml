@@ -1,0 +1,270 @@
+openapi: 3.1.0
+info:
+  title: CmvPlatform App API
+  version: 0.1.0
+  description: >-
+    Contrato HTTP del AppBff para web (/auth, /web) y móvil (/m). JSON en camelCase,
+    fechas YYYY-MM-DD, timestamps UTC y errores application/problem+json (RFC 9457).
+servers:
+  - url: https://cmv-dev-app.codelabs.com
+    description: Web DEV (CloudFront hacia el HTTP API)
+  - url: https://cmv-dev-api.codelabs.com
+    description: Móvil DEV
+tags:
+  - name: auth
+  - name: session
+paths:
+  /auth/login:
+    get:
+      tags: [auth]
+      operationId: startWebLogin
+      summary: Inicia Authorization Code con PKCE hacia Managed Login
+      responses:
+        "302":
+          description: Redirección a Cognito Managed Login con state, nonce y code_challenge
+          headers:
+            Location:
+              schema:
+                type: string
+                format: uri
+            apigw-requestid:
+              $ref: "#/components/headers/RequestId"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /auth/callback:
+    get:
+      tags: [auth]
+      operationId: completeWebLogin
+      summary: Recibe el código de autorización y crea la sesión opaca
+      parameters:
+        - name: code
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 2048
+        - name: state
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 16
+            maxLength: 512
+      responses:
+        "302":
+          description: Sesión creada; redirección a la app sin tokens en la URL
+          headers:
+            Set-Cookie:
+              description: __Host-cmv_session con Secure, HttpOnly, SameSite=Lax y Path=/
+              schema:
+                type: string
+            Location:
+              schema:
+                type: string
+                format: uri
+            apigw-requestid:
+              $ref: "#/components/headers/RequestId"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /auth/logout:
+    post:
+      tags: [auth]
+      operationId: logoutWeb
+      summary: Revoca el refresh token, elimina la sesión y redirige al logout de Cognito
+      security:
+        - webSession: []
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "302":
+          description: Redirección al endpoint de logout de Managed Login
+          headers:
+            Set-Cookie:
+              description: Expira __Host-cmv_session
+              schema:
+                type: string
+            Location:
+              schema:
+                type: string
+                format: uri
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /web/session:
+    get:
+      tags: [session]
+      operationId: getWebSession
+      summary: Devuelve el estado de la sesión web sin exponer tokens
+      security:
+        - webSession: []
+      responses:
+        "200":
+          description: Sesión vigente
+          headers:
+            apigw-requestid:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebSession"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+components:
+  securitySchemes:
+    webSession:
+      type: apiKey
+      in: cookie
+      name: __Host-cmv_session
+    mobileBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  headers:
+    RequestId:
+      description: Identificador de solicitud de API Gateway, presente también en errores del gateway
+      schema:
+        type: string
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: >-
+        UUID por comando con efectos. Huella = método + ruta + parámetros de ruta + body canónico.
+        Misma clave y misma huella repiten el resultado; misma clave con otra huella devuelve 409.
+      schema:
+        type: string
+        format: uuid
+    CsrfToken:
+      name: X-CSRF-Token
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 32
+        maxLength: 128
+  schemas:
+    WebSession:
+      type: object
+      additionalProperties: false
+      required: [authenticated, csrfToken, expiresAt]
+      properties:
+        authenticated:
+          type: boolean
+        csrfToken:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    FieldError:
+      type: object
+      additionalProperties: false
+      required: [field, code, message]
+      properties:
+        field:
+          type: string
+        code:
+          type: string
+          pattern: "^[A-Z][A-Z0-9_]{2,60}$"
+        message:
+          type: string
+    ProblemDetails:
+      type: object
+      required: [type, title, status, code, requestId]
+      properties:
+        type:
+          type: string
+          format: uri
+          examples: ["urn:cmvplatform:problem:idempotency-key-reused"]
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+        code:
+          type: string
+          pattern: "^[A-Z][A-Z0-9_]{2,60}$"
+        requestId:
+          type: string
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldError"
+  responses:
+    BadRequest:
+      description: JSON malformado, esquema inválido o encabezado obligatorio ausente
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    Unauthorized:
+      description: Sin sesión, sesión vencida o revocada, o token inválido
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    Forbidden:
+      description: Autenticado sin permiso sobre un recurso que ya puede conocer
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    NotFound:
+      description: No existe o confirmar su existencia revelaría datos de otro hogar, sede o tenant
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    Conflict:
+      description: Conflicto de estado o de idempotencia
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    UnprocessableContent:
+      description: Payload válido rechazado por una regla de negocio
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    TooManyRequests:
+      description: Límite de intentos
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    InternalError:
+      description: Error inesperado con detalle genérico
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    ServiceUnavailable:
+      description: Dependencia no disponible
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"

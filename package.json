@@ -1,0 +1,19 @@
+{
+  "name": "cmv-platform",
+  "private": true,
+  "engines": {
+    "node": ">=22.23 <23"
+  },
+  "scripts": {
+    "typecheck": "tsc -p apps/member_app/tsconfig.json --noEmit",
+    "lint": "eslint apps/member_app",
+    "synth": "cd infra && CDK_DISABLE_CLI_TELEMETRY=true cdk synth --quiet"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "aws-cdk": "2.1148.1",
+    "eslint": "10.15.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.72.2"
+  }
+}

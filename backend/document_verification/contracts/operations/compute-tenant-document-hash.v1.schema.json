@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cmvplatform:document_verification:operation:compute-tenant-document-hash:v1",
+  "title": "ComputeTenantDocumentHash",
+  "$ref": "#/$defs/request",
+  "examples": [
+    {
+      "tenantId": "6f1b8d0e-0000-4000-8000-000000000001",
+      "documentType": "Passport",
+      "issuingCountry": "UTO",
+      "documentNumber": "L898902C3"
+    }
+  ],
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "documentNumber",
+        "documentType",
+        "issuingCountry",
+        "tenantId"
+      ],
+      "properties": {
+        "tenantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "documentType": {
+          "enum": [
+            "EcuadorianIdCard",
+            "Passport"
+          ]
+        },
+        "issuingCountry": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "documentNumber": {
+          "type": "string",
+          "pattern": "^[A-Z0-9]{6,20}$",
+          "writeOnly": true
+        }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tenantDocumentHash"
+      ],
+      "properties": {
+        "tenantDocumentHash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "examples": [
+        {
+          "tenantDocumentHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cmvplatform:people:event:guardian-consent-recorded:v1",
+  "title": "GuardianConsentRecorded",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "consentId",
+    "minorPersonId",
+    "tenantId"
+  ],
+  "properties": {
+    "tenantId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "minorPersonId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "consentId": {
+      "type": "string",
+      "format": "uuid"
+    }
+  },
+  "examples": [
+    {
+      "tenantId": "6f1b8d0e-0000-4000-8000-000000000001",
+      "minorPersonId": "6f1b8d0e-0000-4000-8000-000000000022",
+      "consentId": "6f1b8d0e-0000-4000-8000-000000000061"
+    }
+  ]
+}

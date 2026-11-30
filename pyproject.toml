@@ -1,0 +1,167 @@
+[project]
+name = "cmv-platform"
+version = "0.1.0"
+requires-python = ">=3.14,<3.15"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2,<10",
+    "ruff>=0.17.5,<0.18",
+    "mypy>=2.4.1,<3",
+    "import-linter>=2.16,<3",
+    "jsonschema>=4.26,<5",
+    "types-jsonschema>=4.26.0.20261006",
+    "openapi-spec-validator>=0.9,<0.10",
+    "pyyaml>=6.0.3,<7",
+    "types-pyyaml>=6.0.12.20261113",
+]
+
+[tool.uv]
+package = false
+exclude-newer = "2026-11-16T00:00:00Z"
+
+[tool.uv.workspace]
+members = [
+    "backend/app_bff",
+    "backend/organizations",
+    "backend/people",
+    "backend/households",
+    "backend/document_verification",
+    "backend/notifications/email",
+    "backend/observability",
+    "backend/messaging",
+    "infra",
+    "tools",
+]
+
+[tool.uv.sources]
+cmv-app-bff = { workspace = true }
+cmv-organizations = { workspace = true }
+cmv-people = { workspace = true }
+cmv-households = { workspace = true }
+cmv-document-verification = { workspace = true }
+cmv-email-notifications = { workspace = true }
+cmv-observability = { workspace = true }
+cmv-messaging = { workspace = true }
+cmv-infra = { workspace = true }
+cmv-repo-tools = { workspace = true }
+
+[tool.ruff]
+line-length = 120
+target-version = "py314"
+extend-exclude = ["cdk.out", "node_modules"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "SIM", "RET", "PL", "PT", "RUF", "ERA", "ANN", "S", "C4", "PTH"]
+ignore = ["PLR2004"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101", "ANN401", "S603", "S607"]
+"tools/src/repo_tools/**" = ["S603", "S607"]
+
+[tool.mypy]
+strict = true
+python_version = "3.14"
+explicit_package_bases = true
+files = ["backend", "infra", "tools"]
+exclude = ["cdk\\.out", "node_modules"]
+mypy_path = [
+    "$MYPY_CONFIG_FILE_DIR/backend/app_bff/src",
+    "$MYPY_CONFIG_FILE_DIR/backend/organizations/src",
+    "$MYPY_CONFIG_FILE_DIR/backend/people/src",
+    "$MYPY_CONFIG_FILE_DIR/backend/households/src",
+    "$MYPY_CONFIG_FILE_DIR/backend/document_verification/src",
+    "$MYPY_CONFIG_FILE_DIR/backend/notifications/email/src",
+    "$MYPY_CONFIG_FILE_DIR/backend/observability/src",
+    "$MYPY_CONFIG_FILE_DIR/backend/messaging/src",
+    "$MYPY_CONFIG_FILE_DIR/infra/src",
+    "$MYPY_CONFIG_FILE_DIR/tools/src",
+]
+
+[tool.pytest.ini_options]
+addopts = "--import-mode=importlib --strict-markers"
+testpaths = ["backend", "infra", "tools"]
+norecursedirs = ["cdk.out", "node_modules", ".venv"]
+
+[tool.importlinter]
+root_packages = [
+    "app_bff",
+    "organizations",
+    "people",
+    "households",
+    "document_verification",
+    "email_notifications",
+    "observability",
+    "messaging",
+]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Business modules never import each other"
+type = "independence"
+modules = [
+    "app_bff",
+    "organizations",
+    "people",
+    "households",
+    "document_verification",
+    "email_notifications",
+]
+
+[[tool.importlinter.contracts]]
+name = "Hexagonal layers inside each module"
+type = "layers"
+layers = ["entrypoints", "adapters", "application", "domain"]
+containers = [
+    "app_bff",
+    "organizations",
+    "people",
+    "households",
+    "document_verification",
+    "email_notifications",
+]
+
+[[tool.importlinter.contracts]]
+name = "Domain and application stay free of infrastructure and shared runtime packages"
+type = "forbidden"
+source_modules = [
+    "app_bff.domain",
+    "app_bff.application",
+    "organizations.domain",
+    "organizations.application",
+    "people.domain",
+    "people.application",
+    "households.domain",
+    "households.application",
+    "document_verification.domain",
+    "document_verification.application",
+    "email_notifications.domain",
+    "email_notifications.application",
+]
+forbidden_modules = [
+    "observability",
+    "messaging",
+    "boto3",
+    "botocore",
+    "aws_lambda_powertools",
+    "opentelemetry",
+    "jsonschema",
+    "yaml",
+    "aws_cdk",
+    "constructs",
+]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Shared packages never import business modules"
+type = "forbidden"
+source_modules = ["observability", "messaging"]
+forbidden_modules = [
+    "app_bff",
+    "organizations",
+    "people",
+    "households",
+    "document_verification",
+    "email_notifications",
+]

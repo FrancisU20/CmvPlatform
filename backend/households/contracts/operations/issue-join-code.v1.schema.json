@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cmvplatform:households:operation:issue-join-code:v1",
+  "title": "IssueJoinCode",
+  "$ref": "#/$defs/request",
+  "examples": [
+    {
+      "tenantId": "6f1b8d0e-0000-4000-8000-000000000001",
+      "householdId": "6f1b8d0e-0000-4000-8000-000000000041"
+    }
+  ],
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "householdId",
+        "tenantId"
+      ],
+      "properties": {
+        "tenantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "householdId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "expiresAt",
+        "joinCode"
+      ],
+      "properties": {
+        "joinCode": {
+          "type": "string",
+          "pattern": "^[A-Z0-9]{8}$"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "examples": [
+        {
+          "joinCode": "SYN7K2Q9",
+          "expiresAt": "2026-12-01T12:00:00Z"
+        }
+      ]
+    }
+  }
+}

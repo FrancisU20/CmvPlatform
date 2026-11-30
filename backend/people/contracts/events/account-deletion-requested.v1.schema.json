@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cmvplatform:people:event:account-deletion-requested:v1",
+  "title": "AccountDeletionRequested",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "accountId",
+    "processReference",
+    "tenantIds"
+  ],
+  "properties": {
+    "accountId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "processReference": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "tenantIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "uniqueItems": true
+    }
+  },
+  "examples": [
+    {
+      "accountId": "6f1b8d0e-0000-4000-8000-000000000031",
+      "processReference": "6f1b8d0e-0000-4000-8000-000000000061",
+      "tenantIds": [
+        "6f1b8d0e-0000-4000-8000-000000000001"
+      ]
+    }
+  ]
+}

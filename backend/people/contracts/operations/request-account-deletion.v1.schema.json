@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cmvplatform:people:operation:request-account-deletion:v1",
+  "title": "RequestAccountDeletion",
+  "$ref": "#/$defs/request",
+  "examples": [
+    {
+      "accountId": "6f1b8d0e-0000-4000-8000-000000000031",
+      "processReference": "6f1b8d0e-0000-4000-8000-000000000061",
+      "dependentRecordsDecision": "RetainForClaim"
+    }
+  ],
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "accountId",
+        "dependentRecordsDecision",
+        "processReference"
+      ],
+      "properties": {
+        "accountId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "processReference": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "dependentRecordsDecision": {
+          "enum": [
+            "DeleteNow",
+            "RetainForClaim"
+          ]
+        }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "const": "Accepted"
+        }
+      },
+      "examples": [
+        {
+          "status": "Accepted"
+        }
+      ]
+    }
+  }
+}

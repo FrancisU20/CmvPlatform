@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cmvplatform:people:operation:get-eligibility:v1",
+  "title": "GetEligibility",
+  "$ref": "#/$defs/request",
+  "examples": [
+    {
+      "tenantId": "6f1b8d0e-0000-4000-8000-000000000001",
+      "personId": "6f1b8d0e-0000-4000-8000-000000000021"
+    }
+  ],
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "personId",
+        "tenantId"
+      ],
+      "properties": {
+        "tenantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "personId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "canActAsAdult",
+        "reason"
+      ],
+      "properties": {
+        "canActAsAdult": {
+          "type": "boolean"
+        },
+        "reason": {
+          "enum": [
+            "Eligible",
+            "HolderVerificationPending",
+            "Minor",
+            "DocumentNotVerified",
+            "ConsentMissing"
+          ]
+        }
+      },
+      "examples": [
+        {
+          "canActAsAdult": false,
+          "reason": "HolderVerificationPending"
+        }
+      ]
+    }
+  }
+}

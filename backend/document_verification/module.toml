@@ -1,0 +1,2 @@
+name = "document_verification"
+consumes = ["app_bff", "messaging", "observability"]

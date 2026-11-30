@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cmvplatform:households:operation:approve-request:v1",
+  "title": "ApproveRequest",
+  "$ref": "#/$defs/request",
+  "examples": [
+    {
+      "tenantId": "6f1b8d0e-0000-4000-8000-000000000001",
+      "approvalRequestId": "6f1b8d0e-0000-4000-8000-000000000061"
+    }
+  ],
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "approvalRequestId",
+        "tenantId"
+      ],
+      "properties": {
+        "tenantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "approvalRequestId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "approvalRequestId",
+        "status"
+      ],
+      "properties": {
+        "approvalRequestId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "status": {
+          "enum": [
+            "PendingApproval",
+            "ApprovedLinkPending",
+            "Completed",
+            "Conflict",
+            "Rejected"
+          ]
+        }
+      },
+      "examples": [
+        {
+          "approvalRequestId": "6f1b8d0e-0000-4000-8000-000000000061",
+          "status": "ApprovedLinkPending"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,190 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cmvplatform:app_bff:envelope:module-invocation:v1",
+  "title": "ModuleInvocation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "context",
+    "idempotency",
+    "operation",
+    "payload",
+    "requestId",
+    "traceparent",
+    "version"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "operation": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Za-z]{2,80}$"
+    },
+    "requestId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "traceparent": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$"
+    },
+    "context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "accountId",
+        "grants",
+        "personId",
+        "siteId",
+        "tenantId"
+      ],
+      "properties": {
+        "accountId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "tenantId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "personId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "siteId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "grants": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "actions",
+              "scope"
+            ],
+            "properties": {
+              "scope": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "resourceId",
+                  "resourceType",
+                  "siteId"
+                ],
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "Organization",
+                      "Site",
+                      "Resource"
+                    ]
+                  },
+                  "siteId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "resourceType": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "Household",
+                      null
+                    ]
+                  },
+                  "resourceId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  }
+                }
+              },
+              "actions": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z]+(\\.[a-z]+)+$"
+                },
+                "uniqueItems": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "idempotency": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "fingerprint",
+            "key"
+          ],
+          "properties": {
+            "key": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "fingerprint": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        }
+      ]
+    },
+    "payload": {
+      "type": "object"
+    }
+  },
+  "examples": [
+    {
+      "version": 1,
+      "operation": "AcceptInvitation",
+      "requestId": "synthetic-request-1",
+      "traceparent": null,
+      "context": {
+        "accountId": "6f1b8d0e-0000-4000-8000-000000000031",
+        "tenantId": "6f1b8d0e-0000-4000-8000-000000000001",
+        "personId": "6f1b8d0e-0000-4000-8000-000000000021",
+        "siteId": "6f1b8d0e-0000-4000-8000-000000000011",
+        "grants": []
+      },
+      "idempotency": {
+        "key": "6f1b8d0e-0000-4000-8000-000000000061",
+        "fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "payload": {
+        "tenantId": "6f1b8d0e-0000-4000-8000-000000000001",
+        "invitationId": "6f1b8d0e-0000-4000-8000-000000000051"
+      }
+    }
+  ]
+}
