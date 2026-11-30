@@ -47,3 +47,15 @@ def test_openapi_contract_is_valid_openapi_31() -> None:
     specification, _ = read_from_filename(str(REPOSITORY_ROOT / "backend/app_bff/contracts/openapi.yaml"))
 
     validate(specification)
+
+
+def test_email_request_variable_outside_template_rejected() -> None:
+    path = REPOSITORY_ROOT / "backend/notifications/email/contracts/email-request.v1.schema.json"
+    schema = _load(path)
+    examples = schema["examples"]
+    assert isinstance(examples, list)
+    example = examples[0]
+    assert isinstance(example, dict)
+    message = {**example, "variables": {"inviterEmail": "persona@ejemplo.test"}}
+
+    assert not Draft202012Validator(schema, format_checker=FORMAT_CHECKER).is_valid(message)

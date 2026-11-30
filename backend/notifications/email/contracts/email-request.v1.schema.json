@@ -48,15 +48,7 @@
       "format": "uuid"
     },
     "variables": {
-      "type": "object",
-      "additionalProperties": {
-        "type": "string",
-        "maxLength": 200
-      },
-      "propertyNames": {
-        "pattern": "^[a-z][A-Za-z]{1,40}$"
-      },
-      "maxProperties": 10
+      "type": "object"
     },
     "originRequestId": {
       "type": "string",
@@ -68,6 +60,68 @@
       "format": "uuid"
     }
   },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "template": {
+            "const": "household-invitation"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "variables": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "householdName",
+              "inviterDisplayName"
+            ],
+            "properties": {
+              "inviterDisplayName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "householdName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "template": {
+            "const": "guardian-consent-request"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "variables": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "minorDisplayName"
+            ],
+            "properties": {
+              "minorDisplayName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
   "examples": [
     {
       "version": 1,
