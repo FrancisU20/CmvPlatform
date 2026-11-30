@@ -1,0 +1,13 @@
+{
+  "expo": {
+    "name": "CmvPlatform",
+    "slug": "cmv-platform",
+    "version": "0.1.0",
+    "scheme": "cmvplatform",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": { "bundleIdentifier": "org.cmvplatform.member", "supportsTablet": false },
+    "android": { "package": "org.cmvplatform.member" },
+    "web": { "bundler": "metro", "output": "single" }
+  }
+}

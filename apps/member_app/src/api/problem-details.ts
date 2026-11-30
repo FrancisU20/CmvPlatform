@@ -1,4 +1,4 @@
-import type { FieldError } from "./field-error";
+import type { FieldError } from "./field-error.ts";
 
 export interface ProblemDetails {
   readonly type: string;

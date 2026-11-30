@@ -7,7 +7,8 @@
   "scripts": {
     "typecheck": "tsc -p apps/member_app/tsconfig.json --noEmit",
     "lint": "eslint apps/member_app",
-    "synth": "cd infra && CDK_DISABLE_CLI_TELEMETRY=true cdk synth --quiet"
+    "synth": "cd infra && CDK_DISABLE_CLI_TELEMETRY=true cdk synth --quiet",
+    "test": "node --test \"apps/member_app/test/**/*.test.ts\""
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -15,5 +16,8 @@
     "eslint": "10.15.0",
     "typescript": "6.0.3",
     "typescript-eslint": "8.72.2"
-  }
+  },
+  "workspaces": [
+    "apps/member_app"
+  ]
 }
