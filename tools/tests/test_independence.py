@@ -1,8 +1,23 @@
+import re
 import subprocess
 from pathlib import Path
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
-FORBIDDEN_REFERENCES = ("codelabs-email", "codelabsemail", "codelabsecuador", "codelabsleadintake")
+SEPARATORS = re.compile(r"[^a-z0-9]")
+FORBIDDEN_REFERENCES = (
+    "codelabsemail",
+    "codelabsleadintake",
+    "codelabsweb",
+    "codelabsbusiness",
+    "codelabsagentverse",
+    "codelabsecuador",
+    "curvepilates",
+    "francisu20",
+)
+
+
+def _normalized(path: Path) -> str:
+    return SEPARATORS.sub("", path.read_text(errors="ignore").lower())
 
 
 def test_repository_files_never_reference_other_codelabs_components() -> None:
@@ -17,8 +32,7 @@ def test_repository_files_never_reference_other_codelabs_components() -> None:
     offending = [
         str(path.relative_to(REPOSITORY_ROOT))
         for path in paths
-        if path.is_file()
-        and any(reference in path.read_text(errors="ignore").lower() for reference in FORBIDDEN_REFERENCES)
+        if path.is_file() and any(reference in _normalized(path) for reference in FORBIDDEN_REFERENCES)
     ]
 
     assert offending == []
