@@ -2,6 +2,7 @@ import pytest
 from app_bff.adapters.aes_gcm_value_sealer import AesGcmValueSealer
 from app_bff.adapters.hmac_csrf_signer import HmacCsrfSigner
 from app_bff.adapters.key_ring import KeyRing
+from app_bff.application.sealed_value_rejected import SealedValueRejectedError
 
 OLD_RING = KeyRing("k1", {"k1": b"o" * 32})
 ROTATED_RING = KeyRing("k2", {"k1": b"o" * 32, "k2": b"n" * 32})
@@ -17,7 +18,7 @@ def test_sealer_other_session_binding_fails_authentication() -> None:
     sealer = AesGcmValueSealer(OLD_RING)
     sealed = sealer.seal(b"synthetic-tokens", b"session-a")
 
-    with pytest.raises(ValueError, match="authentication"):
+    with pytest.raises(SealedValueRejectedError):
         sealer.unseal(sealed, b"session-b")
 
 

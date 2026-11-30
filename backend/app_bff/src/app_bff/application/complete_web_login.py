@@ -11,6 +11,7 @@ from app_bff.application.ports.login_transaction_repository import LoginTransact
 from app_bff.application.ports.secret_source import SecretSource
 from app_bff.application.ports.session_repository import SessionRepository
 from app_bff.application.ports.value_sealer import ValueSealer
+from app_bff.application.sealed_value_rejected import SealedValueRejectedError
 from app_bff.application.session_grant import SessionGrant
 from app_bff.application.web_settings import WebSettings
 from app_bff.domain.login_secrets import LoginSecrets
@@ -39,9 +40,11 @@ class CompleteWebLogin:
 
     def execute(self, code: str, state: str, binder: str | None) -> SessionGrant:
         transaction = self._valid_transaction(state, binder)
-        login_secrets = LoginSecrets.from_bytes(
-            self._deps.sealer.unseal(transaction.sealed_secrets, transaction.state_hash.encode())
-        )
+        try:
+            sealed = self._deps.sealer.unseal(transaction.sealed_secrets, transaction.state_hash.encode())
+        except SealedValueRejectedError as error:
+            raise login_rejected() from error
+        login_secrets = LoginSecrets.from_bytes(sealed)
         tokens = self._exchange(code, login_secrets.code_verifier)
         try:
             account_id = self._deps.verifier.account_id(tokens.id_token, login_secrets.nonce)

@@ -1,4 +1,4 @@
-from app_bff.application.bff_errors import refresh_in_progress, session_required
+from app_bff.application.bff_errors import identity_unavailable, refresh_in_progress, session_required
 from app_bff.application.identity_rejected import IdentityRejectedError
 from app_bff.application.identity_unavailable import IdentityUnavailableError
 from app_bff.application.ports.clock import Clock
@@ -6,6 +6,7 @@ from app_bff.application.ports.identity_provider import IdentityProvider
 from app_bff.application.ports.revocation_repository import RevocationRepository
 from app_bff.application.ports.session_repository import SessionRepository
 from app_bff.application.ports.value_sealer import ValueSealer
+from app_bff.application.sealed_value_rejected import SealedValueRejectedError
 from app_bff.domain.revocation import revoked
 from app_bff.domain.secret_digest import secret_digest
 from app_bff.domain.session_policy import REFRESH_LEASE_SECONDS
@@ -41,7 +42,11 @@ class WebSessionAuthenticator:
         return self._refreshed(session, now) if session.refresh_due(now) else session
 
     def tokens(self, session: WebSession) -> TokenSet:
-        payload = self._sealer.unseal(session.sealed_tokens, session.session_hash.encode())
+        try:
+            payload = self._sealer.unseal(session.sealed_tokens, session.session_hash.encode())
+        except SealedValueRejectedError as error:
+            self._sessions.delete(session.session_hash)
+            raise session_required() from error
         return TokenSet.from_bytes(payload, session.access_expires_at)
 
     def _refreshed(self, session: WebSession, now: int) -> WebSession:
@@ -53,8 +58,10 @@ class WebSessionAuthenticator:
         except IdentityRejectedError as error:
             self._sessions.delete(session.session_hash)
             raise session_required() from error
-        except IdentityUnavailableError:
-            return self._current_or_retry(session, now)
+        except IdentityUnavailableError as error:
+            if session.access_valid(now):
+                return session
+            raise identity_unavailable() from error
         updated = session.refreshed(
             self._sealer.seal(renewed.to_bytes(), session.session_hash.encode()), renewed.access_expires_at
         )

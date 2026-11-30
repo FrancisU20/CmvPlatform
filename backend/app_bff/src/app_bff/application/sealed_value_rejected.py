@@ -1,0 +1,2 @@
+class SealedValueRejectedError(Exception):
+    pass

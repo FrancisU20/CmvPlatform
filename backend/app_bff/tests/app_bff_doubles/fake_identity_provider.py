@@ -2,6 +2,7 @@ import urllib.parse
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from app_bff.application.identity_unavailable import IdentityUnavailableError
 from app_bff.domain.token_set import TokenSet
 
 from app_bff_doubles.mutable_clock import MutableClock
@@ -20,6 +21,7 @@ class FakeIdentityProvider:
     revoked_tokens: list[str] = field(default_factory=list)
     signed_out_accounts: list[str] = field(default_factory=list)
     on_refresh: Callable[[], None] = lambda: None
+    unavailable: bool = False
 
     def authorization_url(self, state: str, nonce: str, code_challenge: str) -> str:
         self.issued_nonce = nonce
@@ -33,6 +35,8 @@ class FakeIdentityProvider:
     def refresh(self, tokens: TokenSet) -> TokenSet:
         self.refresh_calls += 1
         self.on_refresh()
+        if self.unavailable:
+            raise IdentityUnavailableError
         return self._tokens(f"{tokens.refresh_token}-renewed")
 
     def revoke(self, refresh_token: str) -> None:
