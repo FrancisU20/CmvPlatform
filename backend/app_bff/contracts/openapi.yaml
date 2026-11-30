@@ -119,6 +119,66 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "500":
           $ref: "#/components/responses/InternalError"
+  /web/session/revoke-all:
+    post:
+      tags: [session]
+      operationId: revokeAllWebSessions
+      summary: Cierra la sesión en todos los dispositivos de la cuenta
+      description: >-
+        Guarda revokedBefore para la cuenta, revoca los refresh tokens en Cognito y expira la cookie actual.
+        Exento de Idempotency-Key por ser idempotente.
+      security:
+        - webSession: []
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "204":
+          description: Sesiones revocadas
+          headers:
+            Set-Cookie:
+              description: Expira __Host-cmv_session
+              schema:
+                type: string
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /m/session:
+    get:
+      tags: [session]
+      operationId: getMobileSession
+      summary: Confirma que el access token móvil sigue vigente y no fue revocado
+      security:
+        - mobileBearer: []
+      responses:
+        "200":
+          description: Token vigente
+          headers:
+            apigw-requestid:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MobileSession"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /m/session/revoke-all:
+    post:
+      tags: [session]
+      operationId: revokeAllMobileSessions
+      summary: Cierra la sesión en todos los dispositivos desde la app móvil
+      description: Exento de Idempotency-Key por ser idempotente.
+      security:
+        - mobileBearer: []
+      responses:
+        "204":
+          description: Sesiones revocadas
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
 components:
   securitySchemes:
     webSession:
@@ -163,6 +223,16 @@ components:
           type: boolean
         csrfToken:
           type: string
+        expiresAt:
+          type: string
+          format: date-time
+    MobileSession:
+      type: object
+      additionalProperties: false
+      required: [authenticated, expiresAt]
+      properties:
+        authenticated:
+          type: boolean
         expiresAt:
           type: string
           format: date-time
