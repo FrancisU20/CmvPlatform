@@ -1,0 +1,2 @@
+class IdentityRejectedError(Exception):
+    pass

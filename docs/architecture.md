@@ -38,7 +38,7 @@ CmvPlatform es un proyecto independiente. Solo comparte con Codelabs los subdomi
 ## Resolución de contexto en el BFF
 
 1. Autentica la sesión web o el token móvil y obtiene la cuenta.
-2. `ResolvePersonForAccount` en People. Sin persona, 404 neutro.
+2. `ResolvePersonForAccount` en People. Sin persona, 404 neutro, salvo en la ruta de alta: el catálogo de acceso del BFF niega por defecto y solo `RegisterInTenant` acepta un contexto de solo cuenta (sin persona, sede ni permisos, `grants: []`).
 3. `ResolveMembershipContext` en Organizations: valida la sede del tenant, el estado de la membresía, la sede activa y los permisos. Sede ajena, 404.
 4. Arma el sobre con `requestId`, `traceparent`, la cuenta, el tenant, la persona, la sede, los permisos y la idempotencia. Cada módulo vuelve a autorizar sobre el recurso concreto.
 

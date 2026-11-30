@@ -13,7 +13,11 @@ El contrato fuente es `backend/app_bff/contracts/openapi.yaml` en OpenAPI 3.1.
 
 - `Idempotency-Key` (UUID) es obligatorio en todo comando con efectos.
 - El ámbito es cuenta + tenant + operación + clave.
-- La huella es SHA-256 del método, la ruta, **los parámetros de ruta que identifican el recurso** y el body canónico. Reutilizar una clave para aceptar otra invitación devuelve 409 aunque el body sea igual.
+- La huella es SHA-256 del método, la plantilla de ruta, **los parámetros de ruta que identifican el recurso** y el body canónico. Reutilizar una clave para aceptar otra invitación devuelve 409 aunque el body sea igual.
+- La calcula el BFF y viaja en `idempotency.fingerprint` del sobre `module-invocation.v1`. No incluye cuenta ni tenant, que forman parte de la clave del registro.
+- Forma canónica: JSON del body ya validado, con claves ordenadas, sin espacios y en UTF-8 sin escapar; los parámetros de ruta se ordenan por nombre; no entran headers. Un número no entero en el body se rechaza con 400.
+- Las invocaciones internas de los procesos entre módulos usan `idempotency: null` y su `processReference`.
+- Exentos: `/auth/logout`, `/web/session/revoke-all` y `/m/session/revoke-all` pertenecen al plano de identidad y son idempotentes por naturaleza; no exigen `Idempotency-Key`.
 
 | Caso | Respuesta |
 |---|---|
@@ -21,6 +25,7 @@ El contrato fuente es `backend/app_bff/contracts/openapi.yaml` en OpenAPI 3.1.
 | Misma clave y otra huella | 409 `IDEMPOTENCY_KEY_REUSED` |
 | Misma clave todavía en curso | 409 `IDEMPOTENCY_IN_PROGRESS` |
 | Falta la clave | 400 `IDEMPOTENCY_KEY_REQUIRED` |
+| La clave no es un UUID | 400 `IDEMPOTENCY_KEY_INVALID` |
 
 El resultado idempotente se guarda en el Unit of Work del módulo y expira a las 24 horas.
 
@@ -44,9 +49,17 @@ El resultado idempotente se guarda en el Unit of Work del módulo y expira a las
 
 Invitar por cédula responde siempre 201 con la invitación `Pending`, exista o no la persona, y con límite de intentos.
 
+## Sesión web y token móvil
+
+- La cookie `__Host-cmv_session` es opaca (256 bits), con `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/` y sin `Domain`. La tabla guarda solo su SHA-256.
+- Los tokens de Cognito se guardan cifrados con AES-GCM en la tabla del BFF y nunca salen del servidor.
+- Las peticiones web que modifican datos exigen `Origin` igual al de la app y `X-CSRF-Token`, que entrega `GET /web/session`.
+- `POST /auth/logout` con `Accept: application/json` responde 200 con `logoutUrl` de Managed Login; la app navega a esa URL para cerrar también la sesión de Cognito en el navegador.
+- Cerrar sesión en todos los dispositivos guarda `revokedBefore` por cuenta. El BFF rechaza con 401 la sesión web creada antes y el token móvil emitido antes, aunque el authorizer todavía lo acepte.
+
 ## Errores
 
-- Formato RFC 9457 con `application/problem+json`: `type` (`urn:cmvplatform:problem:<código en kebab-case>`, por ejemplo `urn:cmvplatform:problem:idempotency-key-reused` para `IDEMPOTENCY_KEY_REUSED`), `title`, `status`, `detail`, `code` y `requestId`. La validación por campo agrega `errors` con `field`, `code` y `message`.
+- Formato RFC 9457 con `application/problem+json`: `type` (`urn:cmvplatform:problem:<código en kebab-case>`, por ejemplo `urn:cmvplatform:problem:idempotency-key-reused` para `IDEMPOTENCY_KEY_REUSED`), `title`, `status`, `code`, `requestId` y `detail` opcional; un 500 nunca expone el detalle interno. La validación por campo agrega `errors` con `field`, `code` y `message`.
 - La app decide solo con `code`.
 - Cada módulo define sus errores de negocio en Python; el adaptador HTTP del BFF los traduce.
 - API Gateway HTTP genera respuestas `{"message": ...}` que no se pueden personalizar. El cliente de React Native las normaliza a `GATEWAY_UNAUTHORIZED`, `GATEWAY_THROTTLED` y `GATEWAY_UNAVAILABLE`, y toma el `requestId` de `apigw-requestid`.
