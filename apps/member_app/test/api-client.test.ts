@@ -28,6 +28,7 @@ void test("send_webCommand_sendsCookieCsrfAndIdempotencyKey", async () => {
   assert.deepEqual(result, { ok: true, value: null });
   assert.equal(calls.at(0)?.init.credentials, "same-origin");
   assert.deepEqual(calls.at(0)?.init.headers, {
+    accept: "application/json",
     "content-type": "application/json",
     "idempotency-key": IDEMPOTENCY_KEY,
     "x-csrf-token": "k1.mac",
@@ -48,6 +49,6 @@ void test("get_mobileRequestRejectedByGateway_returnsNormalizedProblem", async (
   const result = await client.get("/m/session");
 
   assert.equal(calls.at(0)?.url, "https://cmv-dev-api.codelabs.com/m/session");
-  assert.deepEqual(calls.at(0)?.init.headers, { authorization: "Bearer t" });
+  assert.deepEqual(calls.at(0)?.init.headers, { accept: "application/json", authorization: "Bearer t" });
   assert.equal(result.ok ? "" : result.problem.code, "GATEWAY_UNAUTHORIZED");
 });

@@ -4,6 +4,7 @@ import * as SecureStore from "expo-secure-store";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { createApiClient } from "../api/api-client.ts";
+import { GatewayProblemCode } from "../api/gateway-problem-code.ts";
 import { appConfig } from "../config/app-config.ts";
 import { readSession } from "./read-session.ts";
 import type { SessionActions } from "./session-actions.ts";
@@ -13,6 +14,7 @@ const ACCESS_TOKEN_KEY = "cmv.accessToken";
 const REFRESH_TOKEN_KEY = "cmv.refreshToken";
 const REDIRECT_URI = AuthSession.makeRedirectUri({ scheme: "cmvplatform", path: "auth/callback" });
 const SCOPES = ["openid", "email", "profile"];
+const LOGIN_FAILED = "LOGIN_REJECTED";
 
 async function clearTokens(): Promise<void> {
   await SecureStore.deleteItemAsync(ACCESS_TOKEN_KEY);
@@ -42,9 +44,29 @@ export function useMobileSession(): { status: SessionStatus; actions: SessionAct
       }),
     [],
   );
+  const renewAccessToken = useCallback(async (): Promise<boolean> => {
+    const refreshToken = await SecureStore.getItemAsync(REFRESH_TOKEN_KEY);
+    if (!refreshToken || discovery === null) {
+      return false;
+    }
+    try {
+      const renewed = await AuthSession.refreshAsync({ clientId: appConfig.mobileClientId, refreshToken }, discovery);
+      await SecureStore.setItemAsync(ACCESS_TOKEN_KEY, renewed.accessToken);
+      return true;
+    } catch {
+      await clearTokens();
+      return false;
+    }
+  }, [discovery]);
   const refresh = useCallback(async () => {
+    const first = readSession(await client.get("/m/session")).status;
+    const expired = first.kind === "signedOut" && first.problemCode === GatewayProblemCode.UNAUTHORIZED;
+    if (!expired || !(await renewAccessToken())) {
+      setStatus(first);
+      return;
+    }
     setStatus(readSession(await client.get("/m/session")).status);
-  }, [client]);
+  }, [client, renewAccessToken]);
   useEffect(() => {
     void refresh();
   }, [refresh]);
@@ -60,11 +82,15 @@ export function useMobileSession(): { status: SessionStatus; actions: SessionAct
         extraParams: { code_verifier: request.codeVerifier },
       },
       discovery,
-    ).then(async (tokens) => {
-      await SecureStore.setItemAsync(ACCESS_TOKEN_KEY, tokens.accessToken);
-      await SecureStore.setItemAsync(REFRESH_TOKEN_KEY, tokens.refreshToken ?? "");
-      await refresh();
-    });
+    )
+      .then(async (tokens) => {
+        await SecureStore.setItemAsync(ACCESS_TOKEN_KEY, tokens.accessToken);
+        await SecureStore.setItemAsync(REFRESH_TOKEN_KEY, tokens.refreshToken ?? "");
+        await refresh();
+      })
+      .catch(() => {
+        setStatus({ kind: "signedOut", problemCode: LOGIN_FAILED });
+      });
   }, [response, discovery, request, refresh]);
   const actions: SessionActions = {
     signIn: async () => {

@@ -1,18 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { createApiClient } from "../api/api-client.ts";
-import { appConfig } from "../config/app-config.ts";
+import type { CommandOptions } from "../api/command-options.ts";
+import { readLogoutUrl } from "./read-logout-url.ts";
 import { readSession, type SessionPayload } from "./read-session.ts";
 import type { SessionActions } from "./session-actions.ts";
 import type { SessionStatus } from "./session-status.ts";
 
-function postForm(path: string, csrfToken: string | undefined): Promise<Response> {
-  return fetch(path, {
-    method: "POST",
-    credentials: "same-origin",
-    redirect: "manual",
-    headers: csrfToken === undefined ? {} : { "x-csrf-token": csrfToken },
-  });
+function csrfOptions(session: SessionPayload | null): CommandOptions {
+  return session?.csrfToken === undefined ? { idempotent: false } : { idempotent: false, csrfToken: session.csrfToken };
 }
 
 export function useWebSession(): { status: SessionStatus; actions: SessionActions } {
@@ -42,11 +38,20 @@ export function useWebSession(): { status: SessionStatus; actions: SessionAction
       return Promise.resolve();
     },
     signOut: async () => {
-      await postForm("/auth/logout", session?.csrfToken);
-      window.location.assign(appConfig.webLogoutUrl);
+      const result = await client.send("POST", "/auth/logout", null, csrfOptions(session));
+      const logoutUrl = readLogoutUrl(result);
+      if (logoutUrl === null) {
+        setStatus(result.ok ? { kind: "signedOut" } : { kind: "signedOut", problemCode: result.problem.code });
+        return;
+      }
+      window.location.assign(logoutUrl);
     },
     signOutEverywhere: async () => {
-      await postForm("/web/session/revoke-all", session?.csrfToken);
+      const result = await client.send("POST", "/web/session/revoke-all", null, csrfOptions(session));
+      if (!result.ok) {
+        setStatus({ kind: "signedOut", problemCode: result.problem.code });
+        return;
+      }
       await refresh();
     },
   };

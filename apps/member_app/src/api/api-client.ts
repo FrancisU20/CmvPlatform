@@ -42,7 +42,11 @@ export function createApiClient(dependencies: ApiClientDependencies): ApiClient 
     const response = await dependencies.fetcher(`${dependencies.baseUrl}${path}`, {
       ...init,
       credentials: dependencies.credentials.fetchCredentials,
-      headers: { ...authorization, ...(init.headers as Record<string, string> | undefined) },
+      headers: {
+        [HttpHeader.ACCEPT]: JSON_MEDIA_TYPE,
+        ...authorization,
+        ...(init.headers as Record<string, string> | undefined),
+      },
     });
     return toResult(response);
   };

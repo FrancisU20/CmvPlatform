@@ -8,7 +8,7 @@ from app_bff.domain.bff_error import BffError
 from app_bff.domain.error_kind import ErrorKind
 from app_bff.domain.problem_code import ProblemCode
 from app_bff.entrypoints.bff_services import BffServices
-from app_bff.entrypoints.http_payload import NO_STORE
+from app_bff.entrypoints.http_payload import JSON_MEDIA_TYPE, NO_STORE, json_response
 from app_bff.entrypoints.session_cookie import (
     LOGIN_BINDER_COOKIE,
     SESSION_COOKIE,
@@ -63,8 +63,13 @@ def register_auth_routes(app: APIGatewayHttpResolver, services: BffServices) -> 
     @app.post("/auth/logout")
     def logout() -> Response[str]:
         services.logout_web.execute(web_mutation(app))
+        location = services.logout_web.logout_location()
+        if JSON_MEDIA_TYPE in (app.current_event.headers.get("accept") or ""):
+            response = json_response(HTTPStatus.OK, {"logoutUrl": location})
+            response.cookies.append(expired_cookie(SESSION_COOKIE))
+            return response
         return Response(
             status_code=HTTPStatus.FOUND,
-            headers={"Location": services.logout_web.logout_location(), **NO_STORE},
+            headers={"Location": location, **NO_STORE},
             cookies=[expired_cookie(SESSION_COOKIE)],
         )

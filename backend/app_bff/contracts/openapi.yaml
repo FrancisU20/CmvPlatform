@@ -78,11 +78,25 @@ paths:
       tags: [auth]
       operationId: logoutWeb
       summary: Revoca el refresh token, elimina la sesión y redirige al logout de Cognito
+      description: >-
+        Con Accept application/json responde 200 con la URL de logout de Managed Login para que la app navegue a ella;
+        sin ese encabezado responde 302.
       security:
         - webSession: []
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
       responses:
+        "200":
+          description: Sesión cerrada; la app debe navegar a logoutUrl para cerrar también Managed Login
+          headers:
+            Set-Cookie:
+              description: Expira __Host-cmv_session
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebLogout"
         "302":
           description: Redirección al endpoint de logout de Managed Login
           headers:
@@ -226,6 +240,14 @@ components:
         expiresAt:
           type: string
           format: date-time
+    WebLogout:
+      type: object
+      additionalProperties: false
+      required: [logoutUrl]
+      properties:
+        logoutUrl:
+          type: string
+          format: uri
     MobileSession:
       type: object
       additionalProperties: false
