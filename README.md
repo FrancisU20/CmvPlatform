@@ -23,11 +23,23 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run lint-imports
 uv run pytest
-npm run typecheck && npm run lint
+npm run typecheck && npm run lint && npm test
 npm run synth
 ```
 
-`npm run synth` genera las plantillas de CloudFormation sin credenciales ni despliegue.
+`npm run synth` genera las plantillas de CloudFormation sin credenciales ni despliegue. El empaquetado de cada Lambda instala las dependencias desde `uv.lock` para arm64 y copia solo las fuentes que elige `artifact_files`, así que el synth necesita red hacia PyPI.
+
+## Configuración
+
+| Clave | Dónde | Uso |
+|---|---|---|
+| `cognitoDomainPrefix` | Contexto de CDK (opcional) | Prefijo del dominio de Managed Login. Por defecto `cmv-dev-platform` |
+| `appCertificateArn` | Contexto de CDK (opcional) | Certificado de `cmv-dev-app.codelabs.com` en us-east-1. Sin él, CloudFront no usa dominio propio |
+| `apiCertificateArn` | Contexto de CDK (opcional) | Certificado de `cmv-dev-api.codelabs.com`. Sin él, no hay dominio propio para la ruta móvil |
+| `/cmv/{ambiente}/app-bff/session-keys` | SSM SecureString con la clave `aws/ssm` | JSON `{"activeKeyId": "...", "keys": {"<id>": "<base64 de 32 bytes>"}}`. Se crea a mano en la etapa B; CDK solo da permiso de lectura |
+| `EXPO_PUBLIC_MOBILE_API_BASE_URL`, `EXPO_PUBLIC_COGNITO_ISSUER`, `EXPO_PUBLIC_MOBILE_CLIENT_ID`, `EXPO_PUBLIC_WEB_LOGOUT_URL` | Variables públicas de la app | Datos no secretos de Cognito y de la API para la app móvil y el cierre de sesión web |
+
+Rotar la clave de sesión: agregar una clave nueva al JSON, cambiar `activeKeyId` y retirar la anterior cuando venzan las sesiones (12 horas).
 
 ## Reglas
 
