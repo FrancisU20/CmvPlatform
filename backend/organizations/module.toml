@@ -1,2 +1,2 @@
 name = "organizations"
-consumes = ["people", "messaging", "observability"]
+consumes = ["app_bff", "people", "messaging", "observability"]

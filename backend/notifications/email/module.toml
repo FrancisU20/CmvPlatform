@@ -1,2 +1,2 @@
 name = "email_notifications"
-consumes = ["observability"]
+consumes = ["app_bff", "observability"]

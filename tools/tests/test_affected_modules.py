@@ -24,6 +24,10 @@ CATALOG = ModuleCatalog.discover(REPOSITORY_ROOT)
             "backend/messaging/src/messaging/event_envelope.py",
             {"messaging", "organizations", "people", "households", "document_verification"},
         ),
+        (
+            "backend/app_bff/contracts/module-invocation.v1.schema.json",
+            {"app_bff", "organizations", "people", "households", "document_verification", "email_notifications"},
+        ),
         ("pyproject.toml", CATALOG.names()),
     ],
 )
