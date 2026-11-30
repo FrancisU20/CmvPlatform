@@ -5,16 +5,19 @@ import urllib.parse
 import urllib.request
 from functools import cached_property
 from http import HTTPStatus
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 from botocore.exceptions import BotoCoreError, ClientError
-from mypy_boto3_cognito_idp.client import CognitoIdentityProviderClient
 
 from app_bff.adapters.cognito_settings import CognitoSettings
 from app_bff.application.identity_rejected import IdentityRejectedError
 from app_bff.application.identity_unavailable import IdentityUnavailableError
 from app_bff.application.ports.clock import Clock
 from app_bff.domain.token_set import TokenSet
+
+if TYPE_CHECKING:
+    from mypy_boto3_cognito_idp.client import CognitoIdentityProviderClient
+
 
 REQUEST_TIMEOUT_SECONDS: Final = 5
 SCOPES: Final = "openid email profile"

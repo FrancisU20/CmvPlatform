@@ -88,3 +88,6 @@ jobs:
 
       - name: CDK synth
         run: npm run synth
+
+      - name: Lambda bundles contain their runtime imports
+        run: uv run python -m repo_tools.bundle_imports infra/cdk.out app_bff observability

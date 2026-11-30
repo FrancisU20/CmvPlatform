@@ -1,9 +1,12 @@
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 from botocore.exceptions import ClientError
-from mypy_boto3_dynamodb.client import DynamoDBClient
 
 from app_bff.adapters.dynamodb_item import CONDITIONAL_CHECK_FAILED, number, read_number
+
+if TYPE_CHECKING:
+    from mypy_boto3_dynamodb.client import DynamoDBClient
+
 
 ACCOUNT_PREFIX: Final = "ACCOUNT#"
 REVOCATION_SORT: Final = "REVOCATION"

@@ -1,8 +1,6 @@
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 from botocore.exceptions import ClientError
-from mypy_boto3_dynamodb.client import DynamoDBClient
-from mypy_boto3_dynamodb.type_defs import AttributeValueTypeDef
 
 from app_bff.adapters.dynamodb_item import (
     CONDITIONAL_CHECK_FAILED,
@@ -18,6 +16,11 @@ from app_bff.adapters.dynamodb_item import (
 )
 from app_bff.domain.sealed_value import SealedValue
 from app_bff.domain.web_session import WebSession
+
+if TYPE_CHECKING:
+    from mypy_boto3_dynamodb.client import DynamoDBClient
+    from mypy_boto3_dynamodb.type_defs import AttributeValueTypeDef
+
 
 SESSION_PREFIX: Final = "SESSION#"
 SESSION_SORT: Final = "SESSION"

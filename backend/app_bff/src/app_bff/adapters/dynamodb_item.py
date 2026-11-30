@@ -1,7 +1,9 @@
 from collections.abc import Mapping
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
-from mypy_boto3_dynamodb.type_defs import AttributeValueTypeDef
+if TYPE_CHECKING:
+    from mypy_boto3_dynamodb.type_defs import AttributeValueTypeDef
+
 
 PARTITION_KEY: Final = "pk"
 SORT_KEY: Final = "sk"

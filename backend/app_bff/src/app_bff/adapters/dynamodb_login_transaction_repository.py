@@ -1,7 +1,6 @@
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 from botocore.exceptions import ClientError
-from mypy_boto3_dynamodb.client import DynamoDBClient
 
 from app_bff.adapters.dynamodb_item import (
     CONDITIONAL_CHECK_FAILED,
@@ -16,6 +15,10 @@ from app_bff.adapters.dynamodb_item import (
 )
 from app_bff.domain.login_transaction import LoginTransaction
 from app_bff.domain.sealed_value import SealedValue
+
+if TYPE_CHECKING:
+    from mypy_boto3_dynamodb.client import DynamoDBClient
+
 
 LOGIN_PREFIX: Final = "LOGIN#"
 LOGIN_SORT: Final = "LOGIN"
