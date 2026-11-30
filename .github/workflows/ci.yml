@@ -55,6 +55,13 @@ jobs:
           npm run typecheck
           npm run lint
 
+      - name: App tests and web bundle
+        env:
+          EXPO_NO_TELEMETRY: "1"
+        run: |
+          npm test
+          npm run export:web --workspace member-app -- --output-dir "$RUNNER_TEMP/web-export"
+
       - name: Tests of affected modules
         run: |
           if [ "$EVENT_NAME" = "pull_request" ]; then
