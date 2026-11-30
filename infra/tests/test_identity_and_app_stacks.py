@@ -3,6 +3,7 @@ import json
 from aws_cdk import App
 from aws_cdk.assertions import Match, Template
 from cmv_infra.app_stack import AppStack
+from cmv_infra.app_stack_inputs import AppStackInputs
 from cmv_infra.data_stack import DataStack
 from cmv_infra.deployment_environment import DeploymentEnvironment
 from cmv_infra.environment_settings import EnvironmentSettings
@@ -15,7 +16,9 @@ def _stacks() -> tuple[Template, Template]:
     settings = EnvironmentSettings.from_context(app, DeploymentEnvironment.DEV)
     data = DataStack(app, "cmv-dev-data", DeploymentEnvironment.DEV)
     identity = IdentityStack(app, "cmv-dev-identity", settings)
-    stack = AppStack(app, "cmv-dev-app", settings, data.tables[ModuleTable.APP_BFF], identity)
+    stack = AppStack(
+        app, "cmv-dev-app", AppStackInputs(settings, data.tables[ModuleTable.APP_BFF], identity, None, None)
+    )
     return Template.from_stack(identity), Template.from_stack(stack)
 
 

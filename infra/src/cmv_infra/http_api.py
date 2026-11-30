@@ -57,7 +57,6 @@ class HttpApi(Construct):
             ),
         )
         self._configure_stage(settings)
-        self._map_domain(settings)
 
     def _configure_stage(self, settings: EnvironmentSettings) -> None:
         access_logs = logs.LogGroup(
@@ -80,13 +79,8 @@ class HttpApi(Construct):
             throttling_rate_limit=THROTTLE_RATE, throttling_burst_limit=THROTTLE_BURST
         )
 
-    def _map_domain(self, settings: EnvironmentSettings) -> None:
-        if settings.api_certificate_arn is None:
+    def map_domain(self, settings: EnvironmentSettings, certificate: acm.ICertificate | None) -> None:
+        if certificate is None:
             return
-        domain = apigateway.DomainName(
-            self,
-            "MobileDomain",
-            domain_name=settings.api_host,
-            certificate=acm.Certificate.from_certificate_arn(self, "MobileCertificate", settings.api_certificate_arn),
-        )
+        domain = apigateway.DomainName(self, "MobileDomain", domain_name=settings.api_host, certificate=certificate)
         apigateway.ApiMapping(self, "MobileMapping", api=self.api, domain_name=domain)

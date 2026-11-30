@@ -24,7 +24,12 @@ function handler(event) {
 
 class WebDistribution(Construct):
     def __init__(
-        self, scope: Construct, construct_id: str, settings: EnvironmentSettings, api: apigateway.HttpApi
+        self,
+        scope: Construct,
+        construct_id: str,
+        settings: EnvironmentSettings,
+        api: apigateway.HttpApi,
+        certificate: acm.ICertificate | None,
     ) -> None:
         super().__init__(scope, construct_id)
         self.bucket = s3.Bucket(
@@ -52,8 +57,8 @@ class WebDistribution(Construct):
             default_root_object="index.html",
             default_behavior=self._web_behavior(),
             additional_behaviors=dict.fromkeys(API_PATHS, api_behavior),
-            domain_names=[settings.app_host] if settings.app_certificate_arn else None,
-            certificate=self._certificate(settings),
+            domain_names=[settings.app_host] if certificate else None,
+            certificate=certificate,
         )
 
     def _web_behavior(self) -> cloudfront.BehaviorOptions:
@@ -71,8 +76,3 @@ class WebDistribution(Construct):
                 cloudfront.FunctionAssociation(function=rewrite, event_type=cloudfront.FunctionEventType.VIEWER_REQUEST)
             ],
         )
-
-    def _certificate(self, settings: EnvironmentSettings) -> acm.ICertificate | None:
-        if settings.app_certificate_arn is None:
-            return None
-        return acm.Certificate.from_certificate_arn(self, "AppCertificate", settings.app_certificate_arn)
