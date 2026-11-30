@@ -1,0 +1,12 @@
+[project]
+name = "cmv-document-verification"
+version = "0.1.0"
+requires-python = ">=3.14,<3.15"
+dependencies = []
+
+[build-system]
+requires = ["uv_build>=0.13.8,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "document_verification"
