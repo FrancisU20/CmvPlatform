@@ -15,6 +15,8 @@ dev = [
     "openapi-spec-validator>=0.9,<0.10",
     "pyyaml>=6.0.3,<7",
     "types-pyyaml>=6.0.12.20261113",
+    "moto[dynamodb,ssm,cognitoidp]>=5.2.5,<6",
+    "boto3-stubs[dynamodb,ssm,cognito-idp]>=1.44,<2",
 ]
 
 [tool.uv]
@@ -57,8 +59,12 @@ select = ["E", "F", "W", "I", "N", "UP", "B", "SIM", "RET", "PL", "PT", "RUF", "
 ignore = ["PLR2004"]
 
 [tool.ruff.lint.per-file-ignores]
-"**/tests/**" = ["S101", "ANN401", "S603", "S607"]
+"**/tests/**" = ["S101", "ANN401", "S603", "S607", "S105", "S106"]
 "tools/src/repo_tools/**" = ["S603", "S607"]
+"backend/app_bff/src/app_bff/adapters/cognito_identity_provider.py" = ["S310"]
+"backend/app_bff/src/app_bff/adapters/jwks_id_token_verifier.py" = ["S105"]
+"backend/app_bff/src/app_bff/application/mobile_authenticator.py" = ["S105"]
+"backend/app_bff/src/app_bff/domain/problem_code.py" = ["S105"]
 
 [tool.mypy]
 strict = true
@@ -77,12 +83,14 @@ mypy_path = [
     "$MYPY_CONFIG_FILE_DIR/backend/messaging/src",
     "$MYPY_CONFIG_FILE_DIR/infra/src",
     "$MYPY_CONFIG_FILE_DIR/tools/src",
+    "$MYPY_CONFIG_FILE_DIR/backend/app_bff/tests",
 ]
 
 [tool.pytest.ini_options]
 addopts = "--import-mode=importlib --strict-markers"
 testpaths = ["backend", "infra", "tools"]
 norecursedirs = ["cdk.out", "node_modules", ".venv"]
+pythonpath = ["backend/app_bff/tests"]
 
 [tool.importlinter]
 root_packages = [
@@ -150,6 +158,8 @@ forbidden_modules = [
     "yaml",
     "aws_cdk",
     "constructs",
+    "jwt",
+    "cryptography",
 ]
 allow_indirect_imports = true
 
