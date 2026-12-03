@@ -37,9 +37,10 @@ function commandHeaders(options: CommandOptions, newIdempotencyKey: () => string
 }
 
 export function createApiClient(dependencies: ApiClientDependencies): ApiClient {
+  const { fetcher } = dependencies;
   const request = async (path: string, init: RequestInit): Promise<ApiResult<JsonValue>> => {
     const authorization = await dependencies.credentials.authorizationHeaders();
-    const response = await dependencies.fetcher(`${dependencies.baseUrl}${path}`, {
+    const response = await fetcher(`${dependencies.baseUrl}${path}`, {
       ...init,
       credentials: dependencies.credentials.fetchCredentials,
       headers: {
