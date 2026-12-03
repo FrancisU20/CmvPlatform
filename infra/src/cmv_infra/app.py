@@ -5,7 +5,7 @@ from cmv_infra.app_stack import AppStack
 from cmv_infra.app_stack_inputs import AppStackInputs
 from cmv_infra.certificate_stack import CertificateStack
 from cmv_infra.data_stack import DataStack
-from cmv_infra.deploy_access_stack import BOUNDARY_POLICY_NAME, DeployAccessStack
+from cmv_infra.deploy_access_stack import ACCESS_STACK_NAME, BOUNDARY_POLICY_NAME, DeployAccessStack
 from cmv_infra.deployment_environment import DeploymentEnvironment
 from cmv_infra.environment_settings import EnvironmentSettings
 from cmv_infra.identity_stack import IdentityStack
@@ -23,7 +23,7 @@ def main() -> None:
     environment = DeploymentEnvironment.DEV
     settings = EnvironmentSettings.from_context(app, environment)
     if settings.github_repository:
-        DeployAccessStack(app, resource_name(environment, "deploy-access"), settings)
+        DeployAccessStack(app, ACCESS_STACK_NAME, settings)
     certificates = (
         CertificateStack(app, resource_name(environment, "certificates"), settings, settings.hosted_zone_id)
         if settings.hosted_zone_id

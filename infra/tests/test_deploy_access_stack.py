@@ -19,7 +19,7 @@ def _template() -> Template:
         }
     )
     settings = EnvironmentSettings.from_context(app, DeploymentEnvironment.DEV)
-    return Template.from_stack(DeployAccessStack(app, "cmv-dev-deploy-access", settings))
+    return Template.from_stack(DeployAccessStack(app, "cmv-platform-access", settings))
 
 
 def _policy(template: Template, name: str) -> str:
