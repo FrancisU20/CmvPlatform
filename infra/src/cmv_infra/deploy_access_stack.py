@@ -1,10 +1,11 @@
 from typing import Final
 
-from aws_cdk import CliCredentialsStackSynthesizer, Stack, Tags
+from aws_cdk import BootstraplessSynthesizer, Stack, Tags
 from aws_cdk import aws_iam as iam
 from constructs import Construct
 
 from cmv_infra.access_scope import AccessScope
+from cmv_infra.bootstrap_boundary_policy import bootstrap_boundary_statements
 from cmv_infra.boundary_policy import boundary_statements
 from cmv_infra.environment_settings import (
     BOOTSTRAP_QUALIFIER,
@@ -20,11 +21,12 @@ GITHUB_OIDC_HOST: Final = "token.actions.githubusercontent.com"
 DEPLOY_ROLE_NAME: Final = "cmv-platform-deploy"
 EXECUTION_POLICY_NAME: Final = "cmv-platform-cfn-execution"
 BOUNDARY_POLICY_NAME: Final = "cmv-platform-boundary"
+BOOTSTRAP_BOUNDARY_POLICY_NAME: Final = "cmv-platform-bootstrap-boundary"
 
 
 class DeployAccessStack(Stack):
     def __init__(self, scope: Construct, stack_id: str, settings: EnvironmentSettings) -> None:
-        super().__init__(scope, stack_id, synthesizer=CliCredentialsStackSynthesizer(qualifier=BOOTSTRAP_QUALIFIER))
+        super().__init__(scope, stack_id, synthesizer=BootstraplessSynthesizer())
         if settings.github_repository is None or settings.hosted_zone_id is None:
             raise ValueError("githubRepository and hostedZoneId are required for the deploy access stack")
         access = AccessScope(self, settings, settings.hosted_zone_id)
@@ -36,6 +38,12 @@ class DeployAccessStack(Stack):
             "Execution",
             managed_policy_name=EXECUTION_POLICY_NAME,
             statements=execution_statements(access, boundary.managed_policy_arn),
+        )
+        iam.ManagedPolicy(
+            self,
+            "BootstrapBoundary",
+            managed_policy_name=BOOTSTRAP_BOUNDARY_POLICY_NAME,
+            statements=bootstrap_boundary_statements(access),
         )
         self.role = self._deploy_role(settings.github_repository)
         self._grant_publication(access)

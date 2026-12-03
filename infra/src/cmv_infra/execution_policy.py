@@ -35,7 +35,19 @@ LOG_DELIVERY_ACTIONS: Final = (
     "logs:DescribeResourcePolicies",
     "logs:DescribeLogGroups",
 )
-SERVICE_LINKED_ROLES: Final = ("ops.apigateway.amazonaws.com", "delivery.logs.amazonaws.com")
+SERVICE_LINKED_ROLES: Final = (
+    "ops.apigateway.amazonaws.com",
+    "delivery.logs.amazonaws.com",
+    "replication.dynamodb.amazonaws.com",
+)
+ACCOUNT_READ_ACTIONS: Final = (
+    "dynamodb:DescribeLimits",
+    "dynamodb:DescribeEndpoints",
+    "application-autoscaling:Describe*",
+    "cloudwatch:PutMetricData",
+    "kms:DescribeKey",
+    "kms:ListAliases",
+)
 PROTECTED_DISTRIBUTION_ACTIONS: Final = (
     "cloudfront:UpdateDistribution",
     "cloudfront:DeleteDistribution",
@@ -79,6 +91,7 @@ def _named_resource_statements(scope: AccessScope) -> list[iam.PolicyStatement]:
             ],
         ),
         iam.PolicyStatement(actions=list(LOG_DELIVERY_ACTIONS), resources=["*"]),
+        iam.PolicyStatement(actions=list(ACCOUNT_READ_ACTIONS), resources=["*"]),
         iam.PolicyStatement(actions=["s3:*"], resources=scope.bucket_arns),
         iam.PolicyStatement(actions=["s3:GetObject"], resources=[scope.asset_objects_arn]),
         iam.PolicyStatement(

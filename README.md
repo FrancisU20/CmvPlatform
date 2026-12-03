@@ -33,8 +33,8 @@ npm run synth
 
 DEV vive por ahora en la cuenta AWS de Codelabs (`945849363651`, us-east-1), sin compartir componentes: recursos `cmv-*`, bootstrap propio (`CDKToolkit-cmvplat`) y rol `cmv-platform-deploy`, que solo confía en `master` de este repositorio.
 
-1. Una vez, a mano y con credenciales de administrador: `cdk deploy cmv-dev-deploy-access` con el contexto de abajo. Ese stack usa las credenciales de quien lo despliega, nunca el rol de ejecución, y crea el rol `cmv-platform-deploy`, la política de ejecución `cmv-platform-cfn-execution` y el permissions boundary `cmv-platform-boundary`.
-2. `cdk bootstrap --qualifier cmvplat --cloudformation-execution-policies arn:aws:iam::<cuenta>:policy/cmv-platform-cfn-execution`. El nombre del toolkit (`CDKToolkit-cmvplat`) sale de `infra/cdk.json`; nunca se usa el `CDKToolkit` de la cuenta.
+1. Una vez, a mano y con credenciales de administrador: `cdk deploy cmv-dev-deploy-access` con el contexto de abajo. Ese stack usa las credenciales de quien lo despliega, nunca el rol de ejecución, no necesita bootstrap y crea el rol `cmv-platform-deploy`, la política de ejecución `cmv-platform-cfn-execution`, el permissions boundary de la app `cmv-platform-boundary` y el de los roles del bootstrap `cmv-platform-bootstrap-boundary`.
+2. `cdk bootstrap --qualifier cmvplat --cloudformation-execution-policies arn:aws:iam::<cuenta>:policy/cmv-platform-cfn-execution --custom-permissions-boundary cmv-platform-bootstrap-boundary --apply-permissions-boundary-to-all-roles`. El boundary impide que los roles del bootstrap operen stacks ajenos, que conservan sus propios roles de servicio. El nombre del toolkit (`CDKToolkit-cmvplat`) sale de `infra/cdk.json`; nunca se usa el `CDKToolkit` de la cuenta.
 3. `cdk deploy cmv-dev-certificates` con el mismo contexto.
 4. Crear el parámetro de claves de sesión (ver Configuración).
 5. Definir las variables del repositorio `CMV_PARENT_DOMAIN` y `CMV_HOSTED_ZONE_ID` y desplegar con el workflow manual `Deploy` desde `master`; sin ellas, o con un stack desconocido, el workflow se detiene antes del synth.

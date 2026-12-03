@@ -1,6 +1,7 @@
 from aws_cdk import aws_iam as iam
 
 from cmv_infra.access_scope import AccessScope
+from cmv_infra.environment_settings import PROJECT_TAG_KEY, PROJECT_TAG_VALUE
 
 
 def boundary_statements(scope: AccessScope) -> list[iam.PolicyStatement]:
@@ -20,9 +21,14 @@ def boundary_statements(scope: AccessScope) -> list[iam.PolicyStatement]:
             resources=["*"],
             conditions={"StringEquals": {"kms:ViaService": f"ssm.{scope.stack.region}.amazonaws.com"}},
         ),
-        iam.PolicyStatement(actions=["cognito-idp:*"], resources=[scope.arn("cognito-idp", "userpool", "*")]),
         iam.PolicyStatement(
-            actions=["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"], resources=["*"]
+            actions=["cognito-idp:*"],
+            resources=[scope.arn("cognito-idp", "userpool", "*")],
+            conditions={"StringEquals": {f"aws:ResourceTag/{PROJECT_TAG_KEY}": PROJECT_TAG_VALUE}},
+        ),
+        iam.PolicyStatement(
+            actions=["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"],
+            resources=[scope.arn("logs", "log-group", f"/aws/lambda/{pattern}", colon=True)],
         ),
         iam.PolicyStatement(
             actions=[
