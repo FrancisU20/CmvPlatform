@@ -14,6 +14,8 @@ MOBILE_CALLBACK_URL = "cmvplatform://auth/callback"
 MOBILE_LOGOUT_URL = "cmvplatform://"
 DEPLOY_BRANCH = "master"
 BOOTSTRAP_QUALIFIER = "cmvplat"
+PROJECT_TAG_KEY = "Project"
+PROJECT_TAG_VALUE = "CmvPlatform"
 
 
 @dataclass(frozen=True)
@@ -37,6 +39,8 @@ class EnvironmentSettings:
     @classmethod
     def from_context(cls, scope: Construct, environment: DeploymentEnvironment) -> EnvironmentSettings:
         context = scope.node.try_get_context
+        if context(HOSTED_ZONE_CONTEXT) and not context(PARENT_DOMAIN_CONTEXT):
+            raise ValueError(f"{PARENT_DOMAIN_CONTEXT} is required when {HOSTED_ZONE_CONTEXT} is set")
         parent_domain = context(PARENT_DOMAIN_CONTEXT) or PLACEHOLDER_PARENT_DOMAIN
         return cls(
             environment=environment,

@@ -6,5 +6,6 @@
     "@aws-cdk/aws-iam:minimizePolicies": true,
     "@aws-cdk/core:defaultCrossStackReferences": "strong",
     "@aws-cdk/core:bootstrapQualifier": "cmvplat"
-  }
+  },
+  "toolkitStackName": "CDKToolkit-cmvplat"
 }

@@ -33,19 +33,25 @@ npm run synth
 
 DEV vive por ahora en la cuenta AWS de Codelabs (`945849363651`, us-east-1), sin compartir componentes: recursos `cmv-*`, bootstrap propio (`CDKToolkit-cmvplat`) y rol `cmv-platform-deploy`, que solo confía en `master` de este repositorio.
 
-1. Una vez, a mano: `cdk bootstrap --qualifier cmvplat --toolkit-stack-name CDKToolkit-cmvplat` y `cdk deploy cmv-dev-deploy-access cmv-dev-certificates -c githubRepository=<dueño>/<repo> -c parentDomain=<dominio> -c hostedZoneId=<zona>`.
-2. Crear el parámetro de claves de sesión (ver Configuración).
-3. Definir las variables del repositorio `CMV_PARENT_DOMAIN` y `CMV_HOSTED_ZONE_ID` y desplegar con el workflow manual `Deploy` desde `master`; sin ellas el workflow se detiene antes del synth.
+1. Una vez, a mano y con credenciales de administrador: `cdk deploy cmv-dev-deploy-access` con el contexto de abajo. Ese stack usa las credenciales de quien lo despliega, nunca el rol de ejecución, y crea el rol `cmv-platform-deploy`, la política de ejecución `cmv-platform-cfn-execution` y el permissions boundary `cmv-platform-boundary`.
+2. `cdk bootstrap --qualifier cmvplat --cloudformation-execution-policies arn:aws:iam::<cuenta>:policy/cmv-platform-cfn-execution`. El nombre del toolkit (`CDKToolkit-cmvplat`) sale de `infra/cdk.json`; nunca se usa el `CDKToolkit` de la cuenta.
+3. `cdk deploy cmv-dev-certificates` con el mismo contexto.
+4. Crear el parámetro de claves de sesión (ver Configuración).
+5. Definir las variables del repositorio `CMV_PARENT_DOMAIN` y `CMV_HOSTED_ZONE_ID` y desplegar con el workflow manual `Deploy` desde `master`; sin ellas, o con un stack desconocido, el workflow se detiene antes del synth.
+
+El rol de ejecución solo administra recursos `cmv-dev-*`, registros `cmv-*` de la zona y roles que lleven el boundary; niega cambios sobre distribuciones, pools de Cognito y certificados sin la etiqueta `Project=CmvPlatform`. API Gateway queda abierto a nivel de servicio. Los roles de la app llevan siempre el boundary.
+
+Cambiar `parentDomain` reemplaza los certificados, que `cmv-dev-app` importa por referencia fuerte: primero se despliega `cmv-dev-app` sin dominio (sin `hostedZoneId`), luego `cmv-dev-certificates` y al final `cmv-dev-app` con el dominio nuevo. Para retirar todo, `cmv-dev-app` se borra antes que `cmv-dev-certificates`; el pool de Cognito, las tablas y el bucket web se conservan (`RETAIN`).
 
 ## Configuración
 
 | Clave | Dónde | Uso |
 |---|---|---|
 | `cognitoDomainPrefix` | Contexto de CDK (opcional) | Prefijo del dominio de Managed Login. Por defecto `cmv-dev-platform` |
-| `parentDomain` | Contexto de CDK | Dominio padre de `cmv-dev-app` y `cmv-dev-api`. Sin él se usa el dominio sintético `cmvplatform.example`, válido solo para synth y tests |
+| `parentDomain` | Contexto de CDK | Dominio padre de `cmv-dev-app` y `cmv-dev-api`. Sin él se usa el dominio sintético `cmvplatform.example`, válido solo para synth y tests; `hostedZoneId` sin `parentDomain` falla. Un despliegue local sin contexto cambiaría los callbacks de Cognito al dominio sintético |
 | `hostedZoneId` | Contexto de CDK (opcional) | Zona Route 53 de `parentDomain`. Con él, `cmv-dev-certificates` emite y valida por DNS los certificados de `cmv-dev-app` y `cmv-dev-api`; sin él no hay dominios propios |
-| `githubRepository` | Contexto de CDK (opcional) | `dueño/repositorio` en el que confía el rol `cmv-platform-deploy`. Sin él no se sintetiza `cmv-dev-deploy-access` |
-| `@aws-cdk/core:bootstrapQualifier` | `infra/cdk.json` | `cmvplat`: bootstrap de CDK propio de CmvPlatform, separado del de Codelabs |
+| `githubRepository` | Contexto de CDK (opcional) | Sujeto inmutable `dueño@idDueño/repositorio@idRepositorio` en el que confía el rol `cmv-platform-deploy` (`gh api repos/<dueño>/<repo>/actions/oidc/customization/sub`). Sin él no se sintetiza `cmv-dev-deploy-access`; con él también se exige `hostedZoneId` |
+| `@aws-cdk/core:bootstrapQualifier` y `toolkitStackName` | `infra/cdk.json` | `cmvplat` y `CDKToolkit-cmvplat`: bootstrap de CDK propio de CmvPlatform, separado del de la cuenta |
 | `/cmv/{ambiente}/app-bff/session-keys` | SSM SecureString con la clave `aws/ssm` | JSON `{"activeKeyId": "...", "keys": {"<id>": "<base64 de 32 bytes>"}}`. Se crea a mano en la etapa B; CDK solo da permiso de lectura |
 | `EXPO_PUBLIC_MOBILE_API_BASE_URL`, `EXPO_PUBLIC_COGNITO_ISSUER` y `EXPO_PUBLIC_MOBILE_CLIENT_ID` | Variables públicas de la app | Datos no secretos de Cognito y de la API para la app móvil |
 

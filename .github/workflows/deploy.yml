@@ -53,8 +53,10 @@ jobs:
           uv sync --all-packages --locked
           npm ci
 
-      - name: Require domain configuration
-        run: test -n "$PARENT_DOMAIN" && test -n "$HOSTED_ZONE_ID"
+      - name: Require domain configuration and known stacks
+        run: |
+          test -n "$PARENT_DOMAIN" && test -n "$HOSTED_ZONE_ID"
+          printf '%s' "$STACKS" | grep -Eqx 'cmv-dev-(data|identity|app)( cmv-dev-(data|identity|app))*'
 
       - name: Synth and verify Lambda bundles
         run: |
@@ -69,7 +71,7 @@ jobs:
 
       - name: CDK deploy
         working-directory: infra
-        run: npx cdk deploy $STACKS --app cdk.out --require-approval never
+        run: npx cdk deploy $STACKS --app cdk.out --exclusively --require-approval never
 
       - name: Publish web app
         if: contains(inputs.stacks, 'cmv-dev-app')

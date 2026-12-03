@@ -13,8 +13,8 @@ class AppStack(Stack):
         settings = inputs.settings
         bff = BffFunction(self, "AppBff", settings, inputs.table, inputs.identity)
         api = HttpApi(self, "HttpApi", settings, bff.function, inputs.identity)
-        api.map_domain(settings, inputs.api_certificate)
-        web = WebDistribution(self, "Web", settings, api.api, inputs.app_certificate)
+        api.map_domain(settings, inputs.custom_domain)
+        web = WebDistribution(self, "Web", settings, api.api, inputs.custom_domain)
         CfnOutput(self, "DistributionDomain", value=web.distribution.distribution_domain_name)
         CfnOutput(self, "DistributionId", value=web.distribution.distribution_id)
         CfnOutput(self, "WebBucket", value=web.bucket.bucket_name)
