@@ -52,3 +52,21 @@ void test("get_mobileRequestRejectedByGateway_returnsNormalizedProblem", async (
   assert.deepEqual(calls.at(0)?.init.headers, { accept: "application/json", authorization: "Bearer t" });
   assert.equal(result.ok ? "" : result.problem.code, "GATEWAY_UNAUTHORIZED");
 });
+
+void test("get_nativeFetchRejectsForeignReceiver_callsFetcherWithoutReceiver", async () => {
+  const receivers: unknown[] = [];
+  const fetcher = function (this: unknown): Promise<Response> {
+    receivers.push(this);
+    return Promise.resolve(new Response(null, { status: 204 }));
+  } as typeof fetch;
+  const client = createApiClient({
+    baseUrl: "",
+    credentials: { fetchCredentials: "same-origin", authorizationHeaders: () => Promise.resolve({}) },
+    newIdempotencyKey: () => IDEMPOTENCY_KEY,
+    fetcher,
+  });
+
+  await client.get("/web/session");
+
+  assert.deepEqual(receivers, [undefined]);
+});
