@@ -16,7 +16,8 @@ def main() -> None:
     app = App()
     environment = DeploymentEnvironment.DEV
     settings = EnvironmentSettings.from_context(app, environment)
-    DeployAccessStack(app, resource_name(environment, "deploy-access"), settings)
+    if settings.github_repository:
+        DeployAccessStack(app, resource_name(environment, "deploy-access"), settings, settings.github_repository)
     certificates = (
         CertificateStack(app, resource_name(environment, "certificates"), settings, settings.hosted_zone_id)
         if settings.hosted_zone_id

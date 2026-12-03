@@ -4,19 +4,14 @@ from aws_cdk import Stack, Tags
 from aws_cdk import aws_iam as iam
 from constructs import Construct
 
-from cmv_infra.environment_settings import (
-    BOOTSTRAP_QUALIFIER,
-    DEPLOY_BRANCH,
-    GITHUB_REPOSITORY,
-    EnvironmentSettings,
-)
+from cmv_infra.environment_settings import BOOTSTRAP_QUALIFIER, DEPLOY_BRANCH, EnvironmentSettings
 
 GITHUB_OIDC_HOST: Final = "token.actions.githubusercontent.com"
 DEPLOY_ROLE_NAME: Final = "cmv-platform-deploy"
 
 
 class DeployAccessStack(Stack):
-    def __init__(self, scope: Construct, stack_id: str, settings: EnvironmentSettings) -> None:
+    def __init__(self, scope: Construct, stack_id: str, settings: EnvironmentSettings, github_repository: str) -> None:
         super().__init__(scope, stack_id)
         provider = iam.OpenIdConnectProvider.from_open_id_connect_provider_arn(
             self,
@@ -32,7 +27,7 @@ class DeployAccessStack(Stack):
                 conditions={
                     "StringEquals": {
                         f"{GITHUB_OIDC_HOST}:aud": "sts.amazonaws.com",
-                        f"{GITHUB_OIDC_HOST}:sub": f"repo:{GITHUB_REPOSITORY}:ref:refs/heads/{DEPLOY_BRANCH}",
+                        f"{GITHUB_OIDC_HOST}:sub": f"repo:{github_repository}:ref:refs/heads/{DEPLOY_BRANCH}",
                     }
                 },
             ),

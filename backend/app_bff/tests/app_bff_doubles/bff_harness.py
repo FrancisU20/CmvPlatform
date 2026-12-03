@@ -32,7 +32,7 @@ from app_bff_doubles.fake_id_token_verifier import FakeIdTokenVerifier
 from app_bff_doubles.fake_identity_provider import FakeIdentityProvider
 from app_bff_doubles.mutable_clock import MutableClock
 
-APP_ORIGIN = "https://cmv-dev-app.codelabs.com"
+APP_ORIGIN = "https://cmv-dev-app.cmvplatform.example"
 MOBILE_CLIENT_ID = "synthetic-mobile-client"
 ACCOUNT_ID = "6f1b8d0e-0000-4000-8000-000000000031"
 KEY_RING = KeyRing("k1", {"k1": b"s" * 32})

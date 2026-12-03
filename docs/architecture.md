@@ -1,6 +1,6 @@
 # Arquitectura de CmvPlatform
 
-CmvPlatform es un proyecto independiente. Solo comparte con Codelabs los subdominios de DEV bajo `codelabs.com`.
+CmvPlatform es un proyecto independiente. Solo comparte con Codelabs la cuenta AWS de DEV y una zona DNS: los subdominios `cmv-dev-app` y `cmv-dev-api` cuelgan del dominio padre que se pasa como contexto de CDK al desplegar, y el repositorio no nombra ese dominio.
 
 ## Reglas de módulos
 

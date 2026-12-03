@@ -32,6 +32,8 @@ jobs:
       id-token: write
     env:
       STACKS: ${{ inputs.stacks }}
+      PARENT_DOMAIN: ${{ vars.CMV_PARENT_DOMAIN }}
+      HOSTED_ZONE_ID: ${{ vars.CMV_HOSTED_ZONE_ID }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -51,9 +53,12 @@ jobs:
           uv sync --all-packages --locked
           npm ci
 
+      - name: Require domain configuration
+        run: test -n "$PARENT_DOMAIN" && test -n "$HOSTED_ZONE_ID"
+
       - name: Synth and verify Lambda bundles
         run: |
-          npm run synth
+          npm run synth -- -c "parentDomain=$PARENT_DOMAIN" -c "hostedZoneId=$HOSTED_ZONE_ID"
           uv run python -m repo_tools.bundle_imports infra/cdk.out app_bff observability
 
       - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd

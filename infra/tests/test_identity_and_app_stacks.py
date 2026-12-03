@@ -33,7 +33,7 @@ def test_identity_stack_dev_separates_confidential_web_client_from_public_mobile
     identity.has_resource_properties(
         "AWS::Cognito::UserPool", {"UserPoolTier": "ESSENTIALS", "MfaConfiguration": "OFF"}
     )
-    assert clients[True]["CallbackURLs"] == ["https://cmv-dev-app.codelabs.com/auth/callback"]
+    assert clients[True]["CallbackURLs"] == ["https://cmv-dev-app.cmvplatform.example/auth/callback"]
     assert clients[False]["CallbackURLs"] == ["cmvplatform://auth/callback"]
     assert all("aws.cognito.signin.user.admin" not in client["AllowedOAuthScopes"] for client in clients.values())
     assert all(client["EnableTokenRevocation"] for client in clients.values())
