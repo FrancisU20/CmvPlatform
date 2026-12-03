@@ -64,6 +64,7 @@ PROTECTED_CERTIFICATE_ACTIONS: Final = (
     "acm:DeleteCertificate",
     "acm:RemoveTagsFromCertificate",
     "acm:ExportCertificate",
+    "acm:ImportCertificate",
 )
 FOREIGN_RESOURCE: Final = {"StringNotEquals": {f"aws:ResourceTag/{PROJECT_TAG_KEY}": PROJECT_TAG_VALUE}}
 
