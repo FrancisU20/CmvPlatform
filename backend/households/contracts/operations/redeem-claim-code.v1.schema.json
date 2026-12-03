@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cmvplatform:households:operation:redeem-claim-code:v1",
+  "title": "RedeemClaimCode",
+  "$ref": "#/$defs/request",
+  "examples": [
+    {
+      "tenantId": "6f1b8d0e-0000-4000-8000-000000000001",
+      "claimCode": "SYN4M8W1"
+    }
+  ],
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "claimCode",
+        "tenantId"
+      ],
+      "properties": {
+        "tenantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "claimCode": {
+          "type": "string",
+          "pattern": "^[A-Z0-9]{8}$"
+        }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "approvalRequestId",
+        "status"
+      ],
+      "properties": {
+        "approvalRequestId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "status": {
+          "enum": [
+            "PendingApproval",
+            "ApprovedLinkPending",
+            "Completed",
+            "Conflict",
+            "Rejected"
+          ]
+        }
+      },
+      "examples": [
+        {
+          "approvalRequestId": "6f1b8d0e-0000-4000-8000-000000000061",
+          "status": "PendingApproval"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cmvplatform:organizations:operation:change-primary-site:v1",
+  "title": "ChangePrimarySite",
+  "$ref": "#/$defs/request",
+  "examples": [
+    {
+      "tenantId": "6f1b8d0e-0000-4000-8000-000000000001",
+      "personId": "6f1b8d0e-0000-4000-8000-000000000021",
+      "siteId": "6f1b8d0e-0000-4000-8000-000000000011"
+    }
+  ],
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "personId",
+        "siteId",
+        "tenantId"
+      ],
+      "properties": {
+        "tenantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "personId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "siteId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "primarySiteId"
+      ],
+      "properties": {
+        "primarySiteId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "examples": [
+        {
+          "primarySiteId": "6f1b8d0e-0000-4000-8000-000000000011"
+        }
+      ]
+    }
+  }
+}

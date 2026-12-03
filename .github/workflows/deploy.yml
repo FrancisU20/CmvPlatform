@@ -1,0 +1,84 @@
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      stacks:
+        description: Stacks to deploy
+        required: true
+        default: cmv-dev-data cmv-dev-identity cmv-dev-app
+        type: string
+
+concurrency:
+  group: deploy-dev
+
+permissions:
+  contents: read
+
+env:
+  AWS_REGION: us-east-1
+  DEPLOY_ROLE: arn:aws:iam::945849363651:role/cmv-platform-deploy
+  CDK_DISABLE_CLI_TELEMETRY: "true"
+  EXPO_NO_TELEMETRY: "1"
+
+jobs:
+  deploy:
+    name: Deploy DEV
+    runs-on: ubuntu-24.04
+    if: github.ref == 'refs/heads/master'
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      STACKS: ${{ inputs.stacks }}
+      PARENT_DOMAIN: ${{ vars.CMV_PARENT_DOMAIN }}
+      HOSTED_ZONE_ID: ${{ vars.CMV_HOSTED_ZONE_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+        with:
+          version: "0.13.8"
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: "22.23.2"
+          cache: npm
+
+      - name: Install dependencies
+        run: |
+          uv sync --all-packages --locked
+          npm ci
+
+      - name: Require domain configuration and known stacks
+        run: |
+          test -n "$PARENT_DOMAIN" && test -n "$HOSTED_ZONE_ID"
+          printf '%s' "$STACKS" | grep -Eqx 'cmv-dev-(data|identity|app)( cmv-dev-(data|identity|app))*'
+
+      - name: Synth and verify Lambda bundles
+        run: |
+          npm run synth -- -c "parentDomain=$PARENT_DOMAIN" -c "hostedZoneId=$HOSTED_ZONE_ID"
+          uv run python -m repo_tools.bundle_imports infra/cdk.out app_bff observability
+
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd
+        with:
+          role-to-assume: ${{ env.DEPLOY_ROLE }}
+          role-session-name: cmv-platform-${{ github.run_id }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: CDK deploy
+        working-directory: infra
+        run: npx cdk deploy $STACKS --app cdk.out --exclusively --require-approval never
+
+      - name: Publish web app
+        if: contains(inputs.stacks, 'cmv-dev-app')
+        run: |
+          outputs="$(aws cloudformation describe-stacks --stack-name cmv-dev-app --query 'Stacks[0].Outputs' --output json)"
+          bucket="$(echo "$outputs" | jq -r '.[] | select(.OutputKey=="WebBucket") | .OutputValue')"
+          distribution="$(echo "$outputs" | jq -r '.[] | select(.OutputKey=="DistributionId") | .OutputValue')"
+          npm run export:web --workspace member-app -- --output-dir "$RUNNER_TEMP/web"
+          aws s3 sync "$RUNNER_TEMP/web" "s3://$bucket" --delete
+          aws cloudfront create-invalidation --distribution-id "$distribution" --paths "/*" >/dev/null

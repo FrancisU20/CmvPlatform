@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cmvplatform:document_verification:event:holder-confirmed:v1",
+  "title": "HolderConfirmed",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "accountId",
+    "verificationId"
+  ],
+  "properties": {
+    "accountId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "verificationId": {
+      "type": "string",
+      "format": "uuid"
+    }
+  },
+  "examples": [
+    {
+      "accountId": "6f1b8d0e-0000-4000-8000-000000000031",
+      "verificationId": "6f1b8d0e-0000-4000-8000-000000000071"
+    }
+  ]
+}

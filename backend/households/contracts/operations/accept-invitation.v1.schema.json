@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cmvplatform:households:operation:accept-invitation:v1",
+  "title": "AcceptInvitation",
+  "$ref": "#/$defs/request",
+  "examples": [
+    {
+      "tenantId": "6f1b8d0e-0000-4000-8000-000000000001",
+      "invitationId": "6f1b8d0e-0000-4000-8000-000000000051"
+    }
+  ],
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "invitationId",
+        "tenantId"
+      ],
+      "properties": {
+        "tenantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "invitationId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "householdId",
+        "membershipId",
+        "role"
+      ],
+      "properties": {
+        "membershipId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "householdId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "role": {
+          "enum": [
+            "Manager",
+            "Member",
+            "Dependent"
+          ]
+        }
+      },
+      "examples": [
+        {
+          "membershipId": "6f1b8d0e-0000-4000-8000-000000000091",
+          "householdId": "6f1b8d0e-0000-4000-8000-000000000041",
+          "role": "Manager"
+        }
+      ]
+    }
+  }
+}

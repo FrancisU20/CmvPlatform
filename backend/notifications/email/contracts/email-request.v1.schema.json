@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cmvplatform:email_notifications:message:email-request:v1",
+  "title": "EmailRequest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "eventId",
+    "generation",
+    "locale",
+    "notificationId",
+    "originRequestId",
+    "recipientAccountId",
+    "template",
+    "tenantId",
+    "variables",
+    "version"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "notificationId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "generation": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "tenantId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "template": {
+      "enum": [
+        "household-invitation",
+        "guardian-consent-request"
+      ]
+    },
+    "locale": {
+      "enum": [
+        "es"
+      ]
+    },
+    "recipientAccountId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "variables": {
+      "type": "object"
+    },
+    "originRequestId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "eventId": {
+      "type": "string",
+      "format": "uuid"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "template": {
+            "const": "household-invitation"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "variables": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "householdName",
+              "inviterDisplayName"
+            ],
+            "properties": {
+              "inviterDisplayName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "householdName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "template": {
+            "const": "guardian-consent-request"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "variables": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "minorDisplayName"
+            ],
+            "properties": {
+              "minorDisplayName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "examples": [
+    {
+      "version": 1,
+      "notificationId": "6f1b8d0e-0000-4000-8000-000000000081",
+      "generation": 1,
+      "tenantId": "6f1b8d0e-0000-4000-8000-000000000001",
+      "template": "household-invitation",
+      "locale": "es",
+      "recipientAccountId": "6f1b8d0e-0000-4000-8000-000000000031",
+      "variables": {
+        "inviterDisplayName": "Persona Sintética",
+        "householdName": "Hogar Sintético"
+      },
+      "originRequestId": "synthetic-request-1",
+      "eventId": "6f1b8d0e-0000-4000-8000-000000000061"
+    }
+  ]
+}

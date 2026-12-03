@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cmvplatform:organizations:operation:provision-membership:v1",
+  "title": "ProvisionMembership",
+  "$ref": "#/$defs/request",
+  "examples": [
+    {
+      "tenantId": "6f1b8d0e-0000-4000-8000-000000000001",
+      "personId": "6f1b8d0e-0000-4000-8000-000000000021",
+      "processReference": "6f1b8d0e-0000-4000-8000-000000000061",
+      "primarySiteId": "6f1b8d0e-0000-4000-8000-000000000011"
+    }
+  ],
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tenantId",
+        "personId",
+        "processReference"
+      ],
+      "properties": {
+        "tenantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "personId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "processReference": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "primarySiteId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "membershipStatus"
+      ],
+      "properties": {
+        "membershipStatus": {
+          "enum": [
+            "Pending",
+            "PendingGuardianConsent",
+            "Active",
+            "Withdrawn"
+          ]
+        }
+      },
+      "examples": [
+        {
+          "membershipStatus": "Active"
+        }
+      ]
+    }
+  }
+}

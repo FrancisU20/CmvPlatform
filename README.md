@@ -1,3 +1,64 @@
 # CmvPlatform
 
 Plataforma multiiglesia y multisede. Casa Más Vida es el primer piloto.
+
+## Estructura
+
+| Ruta | Contenido |
+|---|---|
+| `apps/member_app/` | App React Native (web, iOS y Android) |
+| `backend/app_bff/` | BFF único para web y móvil, con el contrato OpenAPI |
+| `backend/organizations/`, `backend/people/`, `backend/households/`, `backend/document_verification/`, `backend/notifications/email/` | Módulos de negocio en Python con arquitectura hexagonal |
+| `backend/observability/`, `backend/messaging/` | Paquetes compartidos de logs y de eventos |
+| `infra/` | Infraestructura como código con AWS CDK en Python |
+| `tools/` | Herramientas de CI |
+| `docs/` | Arquitectura, estándar HTTP y observabilidad |
+
+## Comandos
+
+```bash
+uv sync --all-packages
+npm ci
+uv run ruff check . && uv run ruff format --check .
+uv run mypy
+uv run lint-imports
+uv run pytest
+npm run typecheck && npm run lint && npm test
+npm run synth
+```
+
+`npm run synth` genera las plantillas de CloudFormation sin credenciales ni despliegue. El empaquetado de cada Lambda instala las dependencias desde `uv.lock` para arm64 y copia solo las fuentes que elige `artifact_files`, así que el synth necesita red hacia PyPI.
+
+## Cuenta y despliegue
+
+DEV vive por ahora en la cuenta AWS de Codelabs (`945849363651`, us-east-1), sin compartir componentes: recursos `cmv-*`, bootstrap propio (`CDKToolkit-cmvplat`) y rol `cmv-platform-deploy`, que solo confía en `master` de este repositorio.
+
+1. Una vez, a mano y con credenciales de administrador, preparar el bucket de assets del bootstrap sin permisos de escritura: `cdk bootstrap --qualifier cmvplat --cloudformation-execution-policies arn:aws:iam::aws:policy/ReadOnlyAccess`. El nombre del toolkit (`CDKToolkit-cmvplat`) sale de `infra/cdk.json`; nunca se usa el `CDKToolkit` de la cuenta.
+2. `cdk deploy cmv-platform-access` con el contexto de abajo. Ese stack se despliega siempre con las credenciales de quien lo ejecuta, nunca con un rol del bootstrap, y su nombre queda fuera de `cmv-dev-*` para que los roles del bootstrap no puedan operarlo. Crea el rol `cmv-platform-deploy`, la política de ejecución `cmv-platform-cfn-execution`, el permissions boundary de la app `cmv-platform-boundary` y el de los roles del bootstrap `cmv-platform-bootstrap-boundary`.
+3. `cdk bootstrap --qualifier cmvplat --cloudformation-execution-policies arn:aws:iam::<cuenta>:policy/cmv-platform-cfn-execution --custom-permissions-boundary cmv-platform-bootstrap-boundary --apply-permissions-boundary-to-all-roles`. El boundary impide que los roles del bootstrap operen stacks ajenos, que conservan sus propios roles de servicio, y luego `cdk deploy cmv-dev-certificates` con el mismo contexto.
+4. Crear el parámetro de claves de sesión (ver Configuración).
+5. Definir las variables del repositorio `CMV_PARENT_DOMAIN` y `CMV_HOSTED_ZONE_ID` y desplegar con el workflow manual `Deploy` desde `master`; sin ellas, o con un stack desconocido, el workflow se detiene antes del synth.
+
+El rol de ejecución solo administra recursos `cmv-dev-*`, registros `cmv-*` de la zona y roles que lleven el boundary; niega cambios sobre distribuciones, pools de Cognito y certificados sin la etiqueta `Project=CmvPlatform`. API Gateway queda abierto a nivel de servicio. Los roles de la app llevan siempre el boundary.
+
+Cambiar `parentDomain` reemplaza los certificados, que `cmv-dev-app` importa por referencia fuerte: primero se despliega `cmv-dev-app` sin dominio (sin `hostedZoneId`), luego `cmv-dev-certificates` y al final `cmv-dev-app` con el dominio nuevo. Para retirar todo, `cmv-dev-app` se borra antes que `cmv-dev-certificates`; el pool de Cognito, las tablas y el bucket web se conservan (`RETAIN`).
+
+## Configuración
+
+| Clave | Dónde | Uso |
+|---|---|---|
+| `cognitoDomainPrefix` | Contexto de CDK (opcional) | Prefijo del dominio de Managed Login. Por defecto `cmv-dev-platform` |
+| `parentDomain` | Contexto de CDK | Dominio padre de `cmv-dev-app` y `cmv-dev-api`. Sin él se usa el dominio sintético `cmvplatform.example`, válido solo para synth y tests; `hostedZoneId` sin `parentDomain` falla. Un despliegue local sin contexto cambiaría los callbacks de Cognito al dominio sintético |
+| `hostedZoneId` | Contexto de CDK (opcional) | Zona Route 53 de `parentDomain`. Con él, `cmv-dev-certificates` emite y valida por DNS los certificados de `cmv-dev-app` y `cmv-dev-api`; sin él no hay dominios propios |
+| `githubRepository` | Contexto de CDK (opcional) | Sujeto inmutable `dueño@idDueño/repositorio@idRepositorio` en el que confía el rol `cmv-platform-deploy` (`gh api repos/<dueño>/<repo>/actions/oidc/customization/sub`). Sin él no se sintetiza `cmv-platform-access`; con él también se exige `hostedZoneId` |
+| `@aws-cdk/core:bootstrapQualifier` y `toolkitStackName` | `infra/cdk.json` | `cmvplat` y `CDKToolkit-cmvplat`: bootstrap de CDK propio de CmvPlatform, separado del de la cuenta |
+| `/cmv/{ambiente}/app-bff/session-keys` | SSM SecureString con la clave `aws/ssm` | JSON `{"activeKeyId": "...", "keys": {"<id>": "<base64 de 32 bytes>"}}`. Se crea a mano en la etapa B; CDK solo da permiso de lectura |
+| `EXPO_PUBLIC_MOBILE_API_BASE_URL`, `EXPO_PUBLIC_COGNITO_ISSUER` y `EXPO_PUBLIC_MOBILE_CLIENT_ID` | Variables públicas de la app | Datos no secretos de Cognito y de la API para la app móvil |
+
+Rotar la clave de sesión: agregar una clave nueva al JSON, cambiar `activeKeyId`, publicar una versión nueva de la Lambda para que todas las instancias lean el mismo juego de claves, y retirar la anterior cuando venzan las sesiones (12 horas). Una sesión sellada con una clave retirada responde 401 y se borra.
+
+## Reglas
+
+- Solo datos sintéticos en el repositorio, en CI y en DEV.
+- Dependencias con al menos 14 días de publicadas (`exclude-newer` en `pyproject.toml` y `before` en `.npmrc`).
+- Ningún despliegue, cuenta AWS, cambio de DNS ni servicio de pago sin aprobación explícita.

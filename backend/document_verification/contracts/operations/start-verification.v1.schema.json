@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cmvplatform:document_verification:operation:start-verification:v1",
+  "title": "StartVerification",
+  "$ref": "#/$defs/request",
+  "examples": [
+    {
+      "accountId": "6f1b8d0e-0000-4000-8000-000000000031",
+      "documentType": "Passport",
+      "issuingCountry": "UTO"
+    }
+  ],
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "accountId",
+        "documentType",
+        "issuingCountry"
+      ],
+      "properties": {
+        "accountId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "documentType": {
+          "enum": [
+            "EcuadorianIdCard",
+            "Passport"
+          ]
+        },
+        "issuingCountry": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "uploads",
+        "verificationId"
+      ],
+      "properties": {
+        "verificationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "uploads": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "expiresAt",
+              "face",
+              "fields",
+              "uploadUrl"
+            ],
+            "properties": {
+              "face": {
+                "enum": [
+                  "Front",
+                  "Back",
+                  "DataPage"
+                ]
+              },
+              "uploadUrl": {
+                "type": "string",
+                "format": "uri"
+              },
+              "fields": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "expiresAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        }
+      },
+      "examples": [
+        {
+          "verificationId": "6f1b8d0e-0000-4000-8000-000000000071",
+          "uploads": [
+            {
+              "face": "DataPage",
+              "uploadUrl": "https://uploads.invalid/synthetic",
+              "fields": {
+                "key": "synthetic"
+              },
+              "expiresAt": "2026-12-01T12:05:00Z"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

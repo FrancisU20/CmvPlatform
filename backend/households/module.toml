@@ -1,0 +1,2 @@
+name = "households"
+consumes = ["app_bff", "people", "organizations", "document_verification", "email_notifications", "messaging", "observability"]

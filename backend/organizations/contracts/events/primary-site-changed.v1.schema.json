@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cmvplatform:organizations:event:primary-site-changed:v1",
+  "title": "PrimarySiteChanged",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "personId",
+    "previousSiteId",
+    "siteId",
+    "tenantId"
+  ],
+  "properties": {
+    "tenantId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "personId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "previousSiteId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
+    "siteId": {
+      "type": "string",
+      "format": "uuid"
+    }
+  },
+  "examples": [
+    {
+      "tenantId": "6f1b8d0e-0000-4000-8000-000000000001",
+      "personId": "6f1b8d0e-0000-4000-8000-000000000021",
+      "previousSiteId": null,
+      "siteId": "6f1b8d0e-0000-4000-8000-000000000011"
+    }
+  ]
+}

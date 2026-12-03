@@ -1,0 +1,23 @@
+from aws_cdk import CfnOutput, Stack, Tags
+from constructs import Construct
+
+from cmv_infra.app_stack_inputs import AppStackInputs
+from cmv_infra.bff_function import BffFunction
+from cmv_infra.http_api import HttpApi
+from cmv_infra.web_distribution import WebDistribution
+
+
+class AppStack(Stack):
+    def __init__(self, scope: Construct, stack_id: str, inputs: AppStackInputs) -> None:
+        super().__init__(scope, stack_id)
+        settings = inputs.settings
+        bff = BffFunction(self, "AppBff", settings, inputs.table, inputs.identity)
+        api = HttpApi(self, "HttpApi", settings, bff.function, inputs.identity)
+        api.map_domain(settings, inputs.custom_domain)
+        web = WebDistribution(self, "Web", settings, api.api, inputs.custom_domain)
+        CfnOutput(self, "DistributionDomain", value=web.distribution.distribution_domain_name)
+        CfnOutput(self, "DistributionId", value=web.distribution.distribution_id)
+        CfnOutput(self, "WebBucket", value=web.bucket.bucket_name)
+        CfnOutput(self, "ApiEndpoint", value=api.api.api_endpoint)
+        Tags.of(self).add("Project", "CmvPlatform")
+        Tags.of(self).add("Environment", settings.environment)

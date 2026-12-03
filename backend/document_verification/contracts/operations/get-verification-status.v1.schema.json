@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cmvplatform:document_verification:operation:get-verification-status:v1",
+  "title": "GetVerificationStatus",
+  "$ref": "#/$defs/request",
+  "examples": [
+    {
+      "accountId": "6f1b8d0e-0000-4000-8000-000000000031",
+      "verificationId": "6f1b8d0e-0000-4000-8000-000000000071"
+    }
+  ],
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "accountId",
+        "verificationId"
+      ],
+      "properties": {
+        "accountId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "verificationId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "faces",
+        "holderStatus",
+        "status",
+        "verificationId"
+      ],
+      "properties": {
+        "verificationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "status": {
+          "enum": [
+            "AwaitingCaptures",
+            "Processing",
+            "RetakeRequired",
+            "DocumentRead",
+            "AmbiguousDate",
+            "Rejected"
+          ]
+        },
+        "faces": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "face",
+              "retakeReason",
+              "status"
+            ],
+            "properties": {
+              "face": {
+                "enum": [
+                  "Front",
+                  "Back",
+                  "DataPage"
+                ]
+              },
+              "status": {
+                "enum": [
+                  "Pending",
+                  "Accepted",
+                  "RetakeRequired"
+                ]
+              },
+              "retakeReason": {
+                "enum": [
+                  "Blurred",
+                  "Glare",
+                  "Cropped",
+                  "Unreadable",
+                  null
+                ]
+              }
+            }
+          }
+        },
+        "holderStatus": {
+          "enum": [
+            "Pending",
+            "Confirmed"
+          ]
+        }
+      },
+      "examples": [
+        {
+          "verificationId": "6f1b8d0e-0000-4000-8000-000000000071",
+          "status": "RetakeRequired",
+          "faces": [
+            {
+              "face": "Back",
+              "status": "RetakeRequired",
+              "retakeReason": "Blurred"
+            }
+          ],
+          "holderStatus": "Pending"
+        }
+      ]
+    }
+  }
+}

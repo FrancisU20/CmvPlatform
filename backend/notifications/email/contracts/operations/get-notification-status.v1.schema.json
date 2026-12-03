@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cmvplatform:email_notifications:operation:get-notification-status:v1",
+  "title": "GetNotificationStatus",
+  "$ref": "#/$defs/request",
+  "examples": [
+    {
+      "tenantId": "6f1b8d0e-0000-4000-8000-000000000001",
+      "notificationId": "6f1b8d0e-0000-4000-8000-000000000081"
+    }
+  ],
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "notificationId",
+        "tenantId"
+      ],
+      "properties": {
+        "tenantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "notificationId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "errorCode",
+        "generation",
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "Pending",
+            "Sent",
+            "Failed",
+            "Uncertain"
+          ]
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "errorCode": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[A-Z_]{3,60}$"
+        }
+      },
+      "examples": [
+        {
+          "status": "Uncertain",
+          "generation": 1,
+          "errorCode": "PROVIDER_RESPONSE_LOST"
+        }
+      ]
+    }
+  }
+}

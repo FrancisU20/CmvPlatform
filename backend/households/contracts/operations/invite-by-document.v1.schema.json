@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cmvplatform:households:operation:invite-by-document:v1",
+  "title": "InviteByDocument",
+  "$ref": "#/$defs/request",
+  "examples": [
+    {
+      "tenantId": "6f1b8d0e-0000-4000-8000-000000000001",
+      "householdId": "6f1b8d0e-0000-4000-8000-000000000041",
+      "documentType": "Passport",
+      "issuingCountry": "UTO",
+      "documentNumber": "L898902C3"
+    }
+  ],
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "documentNumber",
+        "documentType",
+        "householdId",
+        "issuingCountry",
+        "tenantId"
+      ],
+      "properties": {
+        "tenantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "householdId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "documentType": {
+          "enum": [
+            "EcuadorianIdCard",
+            "Passport"
+          ]
+        },
+        "issuingCountry": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "documentNumber": {
+          "type": "string",
+          "pattern": "^[A-Z0-9]{6,20}$",
+          "writeOnly": true
+        }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "invitationId",
+        "status"
+      ],
+      "properties": {
+        "invitationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "status": {
+          "const": "Pending"
+        }
+      },
+      "examples": [
+        {
+          "invitationId": "6f1b8d0e-0000-4000-8000-000000000051",
+          "status": "Pending"
+        }
+      ]
+    }
+  }
+}

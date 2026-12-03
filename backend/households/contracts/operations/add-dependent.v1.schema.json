@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cmvplatform:households:operation:add-dependent:v1",
+  "title": "AddDependent",
+  "$ref": "#/$defs/request",
+  "examples": [
+    {
+      "tenantId": "6f1b8d0e-0000-4000-8000-000000000001",
+      "householdId": "6f1b8d0e-0000-4000-8000-000000000041",
+      "givenName": "Dependiente",
+      "familyName": "Sintético",
+      "declaredBirthDate": "2012-03-04"
+    }
+  ],
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tenantId",
+        "householdId",
+        "givenName",
+        "familyName"
+      ],
+      "properties": {
+        "tenantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "householdId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "givenName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "familyName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "declaredBirthDate": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dependentAdditionId",
+        "personId",
+        "status"
+      ],
+      "properties": {
+        "dependentAdditionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "status": {
+          "enum": [
+            "PendingPerson",
+            "Completed"
+          ]
+        },
+        "personId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        }
+      },
+      "examples": [
+        {
+          "dependentAdditionId": "6f1b8d0e-0000-4000-8000-000000000061",
+          "status": "PendingPerson",
+          "personId": null
+        }
+      ]
+    }
+  }
+}
