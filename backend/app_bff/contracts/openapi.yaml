@@ -6,10 +6,18 @@ info:
     Contrato HTTP del AppBff para web (/auth, /web) y móvil (/m). JSON en camelCase,
     fechas YYYY-MM-DD, timestamps UTC y errores application/problem+json (RFC 9457).
 servers:
-  - url: https://cmv-dev-app.codelabs.com
+  - url: https://cmv-dev-app.{parentDomain}
     description: Web DEV (CloudFront hacia el HTTP API)
-  - url: https://cmv-dev-api.codelabs.com
+    variables:
+      parentDomain:
+        default: cmvplatform.example
+        description: Dominio padre configurado al desplegar
+  - url: https://cmv-dev-api.{parentDomain}
     description: Móvil DEV
+    variables:
+      parentDomain:
+        default: cmvplatform.example
+        description: Dominio padre configurado al desplegar
 tags:
   - name: auth
   - name: session

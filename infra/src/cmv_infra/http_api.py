@@ -5,11 +5,13 @@ from aws_cdk import RemovalPolicy
 from aws_cdk import aws_apigatewayv2 as apigateway
 from aws_cdk import aws_apigatewayv2_authorizers as authorizers
 from aws_cdk import aws_apigatewayv2_integrations as integrations
-from aws_cdk import aws_certificatemanager as acm
 from aws_cdk import aws_lambda as lambda_
 from aws_cdk import aws_logs as logs
+from aws_cdk import aws_route53 as route53
+from aws_cdk import aws_route53_targets as targets
 from constructs import Construct
 
+from cmv_infra.custom_domain import CustomDomain
 from cmv_infra.environment_settings import EnvironmentSettings
 from cmv_infra.identity_stack import IdentityStack
 from cmv_infra.resource_name import resource_name
@@ -57,7 +59,6 @@ class HttpApi(Construct):
             ),
         )
         self._configure_stage(settings)
-        self._map_domain(settings)
 
     def _configure_stage(self, settings: EnvironmentSettings) -> None:
         access_logs = logs.LogGroup(
@@ -80,13 +81,19 @@ class HttpApi(Construct):
             throttling_rate_limit=THROTTLE_RATE, throttling_burst_limit=THROTTLE_BURST
         )
 
-    def _map_domain(self, settings: EnvironmentSettings) -> None:
-        if settings.api_certificate_arn is None:
+    def map_domain(self, settings: EnvironmentSettings, custom_domain: CustomDomain | None) -> None:
+        if custom_domain is None:
             return
         domain = apigateway.DomainName(
-            self,
-            "MobileDomain",
-            domain_name=settings.api_host,
-            certificate=acm.Certificate.from_certificate_arn(self, "MobileCertificate", settings.api_certificate_arn),
+            self, "MobileDomain", domain_name=settings.api_host, certificate=custom_domain.api_certificate
         )
         apigateway.ApiMapping(self, "MobileMapping", api=self.api, domain_name=domain)
+        route53.ARecord(
+            self,
+            "MobileAlias",
+            zone=custom_domain.zone,
+            record_name=settings.api_host,
+            target=route53.RecordTarget.from_alias(
+                targets.ApiGatewayv2DomainProperties(domain.regional_domain_name, domain.regional_hosted_zone_id)
+            ),
+        )

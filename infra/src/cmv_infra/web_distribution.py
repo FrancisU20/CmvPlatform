@@ -2,13 +2,16 @@ from typing import Final
 
 from aws_cdk import RemovalPolicy, Stack
 from aws_cdk import aws_apigatewayv2 as apigateway
-from aws_cdk import aws_certificatemanager as acm
 from aws_cdk import aws_cloudfront as cloudfront
 from aws_cdk import aws_cloudfront_origins as origins
+from aws_cdk import aws_route53 as route53
+from aws_cdk import aws_route53_targets as targets
 from aws_cdk import aws_s3 as s3
 from constructs import Construct
 
+from cmv_infra.custom_domain import CustomDomain
 from cmv_infra.environment_settings import EnvironmentSettings
+from cmv_infra.resource_name import resource_name
 
 API_PATHS: Final = ("/auth/*", "/web/*")
 SPA_REWRITE: Final = """
@@ -24,7 +27,12 @@ function handler(event) {
 
 class WebDistribution(Construct):
     def __init__(
-        self, scope: Construct, construct_id: str, settings: EnvironmentSettings, api: apigateway.HttpApi
+        self,
+        scope: Construct,
+        construct_id: str,
+        settings: EnvironmentSettings,
+        api: apigateway.HttpApi,
+        custom_domain: CustomDomain | None,
     ) -> None:
         super().__init__(scope, construct_id)
         self.bucket = s3.Bucket(
@@ -50,16 +58,25 @@ class WebDistribution(Construct):
             self,
             "Distribution",
             default_root_object="index.html",
-            default_behavior=self._web_behavior(),
+            default_behavior=self._web_behavior(settings),
             additional_behaviors=dict.fromkeys(API_PATHS, api_behavior),
-            domain_names=[settings.app_host] if settings.app_certificate_arn else None,
-            certificate=self._certificate(settings),
+            domain_names=[settings.app_host] if custom_domain else None,
+            certificate=custom_domain.app_certificate if custom_domain else None,
         )
+        self._alias_records(settings, custom_domain)
 
-    def _web_behavior(self) -> cloudfront.BehaviorOptions:
+    def _alias_records(self, settings: EnvironmentSettings, custom_domain: CustomDomain | None) -> None:
+        if custom_domain is None:
+            return
+        target = route53.RecordTarget.from_alias(targets.CloudFrontTarget(self.distribution))
+        route53.ARecord(self, "AppAlias", zone=custom_domain.zone, record_name=settings.app_host, target=target)
+        route53.AaaaRecord(self, "AppAliasIpv6", zone=custom_domain.zone, record_name=settings.app_host, target=target)
+
+    def _web_behavior(self, settings: EnvironmentSettings) -> cloudfront.BehaviorOptions:
         rewrite = cloudfront.Function(
             self,
             "SpaRewrite",
+            function_name=resource_name(settings.environment, "spa-rewrite"),
             code=cloudfront.FunctionCode.from_inline(SPA_REWRITE),
             runtime=cloudfront.FunctionRuntime.JS_2_0,
         )
@@ -71,8 +88,3 @@ class WebDistribution(Construct):
                 cloudfront.FunctionAssociation(function=rewrite, event_type=cloudfront.FunctionEventType.VIEWER_REQUEST)
             ],
         )
-
-    def _certificate(self, settings: EnvironmentSettings) -> acm.ICertificate | None:
-        if settings.app_certificate_arn is None:
-            return None
-        return acm.Certificate.from_certificate_arn(self, "AppCertificate", settings.app_certificate_arn)

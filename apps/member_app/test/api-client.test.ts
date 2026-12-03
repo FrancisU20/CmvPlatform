@@ -40,7 +40,7 @@ void test("get_mobileRequestRejectedByGateway_returnsNormalizedProblem", async (
     new Response(JSON.stringify({ message: "Unauthorized" }), { status: 401, headers: { "apigw-requestid": "req-1" } }),
   );
   const client = createApiClient({
-    baseUrl: "https://cmv-dev-api.codelabs.com",
+    baseUrl: "https://cmv-dev-api.cmvplatform.example",
     credentials: { fetchCredentials: "omit", authorizationHeaders: () => Promise.resolve({ authorization: "Bearer t" }) },
     newIdempotencyKey: () => IDEMPOTENCY_KEY,
     fetcher,
@@ -48,7 +48,7 @@ void test("get_mobileRequestRejectedByGateway_returnsNormalizedProblem", async (
 
   const result = await client.get("/m/session");
 
-  assert.equal(calls.at(0)?.url, "https://cmv-dev-api.codelabs.com/m/session");
+  assert.equal(calls.at(0)?.url, "https://cmv-dev-api.cmvplatform.example/m/session");
   assert.deepEqual(calls.at(0)?.init.headers, { accept: "application/json", authorization: "Bearer t" });
   assert.equal(result.ok ? "" : result.problem.code, "GATEWAY_UNAUTHORIZED");
 });
