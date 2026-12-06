@@ -1,6 +1,7 @@
 from aws_cdk import CfnOutput, Stack, Tags
 from constructs import Construct
 
+from cmv_infra.api_alarms import ApiAlarms
 from cmv_infra.app_stack_inputs import AppStackInputs
 from cmv_infra.bff_function import BffFunction
 from cmv_infra.http_api import HttpApi
@@ -14,6 +15,7 @@ class AppStack(Stack):
         bff = BffFunction(self, "AppBff", settings, inputs.table, inputs.identity)
         api = HttpApi(self, "HttpApi", settings, bff.function, inputs.identity)
         api.map_domain(settings, inputs.custom_domain)
+        ApiAlarms(self, "Alarms", settings, api.api)
         web = WebDistribution(self, "Web", settings, api.api, inputs.custom_domain)
         if inputs.custom_domain is not None:
             api.wait_for(web.distribution)

@@ -46,6 +46,7 @@ class BffFunction(Construct):
             code=self._code(settings),
             memory_size=MEMORY_MB,
             timeout=Duration.seconds(TIMEOUT_SECONDS),
+            tracing=lambda_.Tracing.ACTIVE,
             log_group=logs.LogGroup(
                 self,
                 "Logs",
