@@ -1,9 +1,13 @@
+from dataclasses import replace
+
 import pytest
 from organizations.domain.enrollment_policy import EnrollmentPolicy
+from organizations.domain.site_status import SiteStatus
 from organizations.domain.tenant_lifecycle import TenantLifecycle
 from organizations_doubles.organizations_harness import (
     ACCOUNT_ID,
     CUENCA,
+    IBARRA,
     NORTH,
     QUITO,
     SOUTH,
@@ -125,6 +129,8 @@ def test_resolve_membership_context_does_not_widen_access_when_ids_are_tampered(
     other_account = organizations.invoke("ResolveMembershipContext", own, account_id=OTHER_ACCOUNT)
     other_tenant = organizations.invoke("ResolveMembershipContext", {**own, "tenantId": SOUTH.tenant_id})
     foreign_site = organizations.invoke("ResolveMembershipContext", {**own, "siteId": CUENCA.site_id})
+    organizations.tenants.save(NORTH, (replace(IBARRA, status=SiteStatus.CLOSED),))
+    closed_site = organizations.invoke("ResolveMembershipContext", {**own, "siteId": IBARRA.site_id})
 
     assert body(resolved) == {
         "tenantId": NORTH.tenant_id,
@@ -135,4 +141,4 @@ def test_resolve_membership_context_does_not_widen_access_when_ids_are_tampered(
         "grants": [],
     }
     assert problem_code(other_account) == problem_code(other_tenant) == "MEMBERSHIP_NOT_FOUND"
-    assert problem_code(foreign_site) == "SITE_NOT_FOUND"
+    assert problem_code(foreign_site) == problem_code(closed_site) == "SITE_NOT_FOUND"

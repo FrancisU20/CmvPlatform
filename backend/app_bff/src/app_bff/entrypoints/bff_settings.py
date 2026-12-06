@@ -18,6 +18,8 @@ class BffSettings:
     app_origin: str
     session_keys_parameter: str
     post_login_path: str
+    organizations_function: str
+    people_function: str
 
     @classmethod
     def from_environment(cls, variables: Mapping[str, str] = os.environ) -> BffSettings:
@@ -32,4 +34,6 @@ class BffSettings:
             app_origin=variables["APP_ORIGIN"],
             session_keys_parameter=variables["SESSION_KEYS_PARAMETER"],
             post_login_path=variables.get("POST_LOGIN_PATH", DEFAULT_POST_LOGIN_PATH),
+            organizations_function=variables["ORGANIZATIONS_FUNCTION"],
+            people_function=variables["PEOPLE_FUNCTION"],
         )

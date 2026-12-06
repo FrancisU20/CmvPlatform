@@ -372,6 +372,7 @@ source = { editable = "backend/app_bff" }
 dependencies = [
     { name = "aws-lambda-powertools" },
     { name = "boto3" },
+    { name = "cmv-messaging" },
     { name = "cmv-observability" },
     { name = "cryptography" },
     { name = "pyjwt", extra = ["crypto"] },
@@ -381,6 +382,7 @@ dependencies = [
 requires-dist = [
     { name = "aws-lambda-powertools", specifier = ">=3.40,<4" },
     { name = "boto3", specifier = ">=1.44,<2" },
+    { name = "cmv-messaging", editable = "backend/messaging" },
     { name = "cmv-observability", editable = "backend/observability" },
     { name = "cryptography", specifier = ">=50.0.2,<51" },
     { name = "pyjwt", extras = ["crypto"], specifier = ">=2.15.1,<3" },
