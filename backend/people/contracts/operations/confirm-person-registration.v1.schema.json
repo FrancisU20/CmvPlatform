@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cmvplatform:people:operation:confirm-person-registration:v1",
+  "title": "ConfirmPersonRegistration",
+  "$ref": "#/$defs/request",
+  "examples": [
+    {
+      "tenantId": "6f1b8d0e-0000-4000-8000-000000000001",
+      "processReference": "6f1b8d0e-0000-4000-8000-000000000061"
+    }
+  ],
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "processReference",
+        "tenantId"
+      ],
+      "properties": {
+        "tenantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "processReference": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "personId"
+      ],
+      "properties": {
+        "personId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "examples": [
+        {
+          "personId": "6f1b8d0e-0000-4000-8000-000000000021"
+        }
+      ]
+    }
+  }
+}
