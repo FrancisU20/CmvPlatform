@@ -38,21 +38,21 @@ def test_problem_response_each_kind_returns_problem_details(kind: ErrorKind, sta
 
 
 @pytest.mark.parametrize(
-    ("method", "path", "status", "code"),
+    ("path", "status", "code", "operation"),
     [
-        ("GET", "/web/unknown", 404, "ROUTE_NOT_FOUND"),
-        ("GET", "/auth/callback", 400, "REQUEST_INVALID"),
-        ("GET", "/web/session", 401, "SESSION_REQUIRED"),
+        ("/web/unknown", 404, "ROUTE_NOT_FOUND", "GET UNMATCHED"),
+        ("/web/session", 401, "SESSION_REQUIRED", "GET /web/session"),
     ],
 )
 def test_http_app_failures_return_problem_details_and_log_error_code(
-    harness: BffHarness, method: str, path: str, status: int, code: str
+    harness: BffHarness, path: str, status: int, code: str, operation: str
 ) -> None:
-    result = harness.call(method, path)
+    result = harness.call("GET", path)
 
+    logged = json.loads(harness.log.getvalue().splitlines()[-1])
     assert result["statusCode"] == status
     assert json.loads(str(result["body"]))["code"] == code
-    assert json.loads(harness.log.getvalue().splitlines()[-1])["errorCode"] == code
+    assert (logged["errorCode"], logged["operation"]) == (code, operation)
 
 
 def _broken_provider(state: str, nonce: str, code_challenge: str) -> str:

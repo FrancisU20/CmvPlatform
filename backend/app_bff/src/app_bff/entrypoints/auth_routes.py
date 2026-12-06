@@ -3,12 +3,14 @@ from typing import Final
 
 from aws_lambda_powertools.event_handler import APIGatewayHttpResolver, Response
 
+from app_bff.application.session_grant import SessionGrant
 from app_bff.application.web_mutation import WebMutation
 from app_bff.domain.bff_error import BffError
 from app_bff.domain.error_kind import ErrorKind
 from app_bff.domain.problem_code import ProblemCode
 from app_bff.entrypoints.bff_services import BffServices
 from app_bff.entrypoints.http_payload import JSON_MEDIA_TYPE, NO_STORE, json_response
+from app_bff.entrypoints.request_middleware import REJECTED_CODE_CONTEXT
 from app_bff.entrypoints.session_cookie import (
     LOGIN_BINDER_COOKIE,
     SESSION_COOKIE,
@@ -38,6 +40,13 @@ def web_mutation(app: APIGatewayHttpResolver) -> WebMutation:
     )
 
 
+def _complete_login(app: APIGatewayHttpResolver, services: BffServices) -> SessionGrant:
+    event = app.current_event
+    code = _bounded(event.get_query_string_value("code"), 1, MAX_CODE_LENGTH)
+    state = _bounded(event.get_query_string_value("state"), MIN_STATE_LENGTH, MAX_STATE_LENGTH)
+    return services.complete_login.execute(code, state, read_cookie(event.cookies, LOGIN_BINDER_COOKIE))
+
+
 def register_auth_routes(app: APIGatewayHttpResolver, services: BffServices) -> None:
     @app.get("/auth/login")
     def start_login() -> Response[str]:
@@ -50,10 +59,15 @@ def register_auth_routes(app: APIGatewayHttpResolver, services: BffServices) -> 
 
     @app.get("/auth/callback")
     def complete_login() -> Response[str]:
-        event = app.current_event
-        code = _bounded(event.get_query_string_value("code"), 1, MAX_CODE_LENGTH)
-        state = _bounded(event.get_query_string_value("state"), MIN_STATE_LENGTH, MAX_STATE_LENGTH)
-        grant = services.complete_login.execute(code, state, read_cookie(event.cookies, LOGIN_BINDER_COOKIE))
+        try:
+            grant = _complete_login(app, services)
+        except BffError as error:
+            app.context[REJECTED_CODE_CONTEXT] = error.code
+            return Response(
+                status_code=HTTPStatus.FOUND,
+                headers={"Location": services.complete_login.failure_location(error.code), **NO_STORE},
+                cookies=[expired_cookie(LOGIN_BINDER_COOKIE)],
+            )
         return Response(
             status_code=HTTPStatus.FOUND,
             headers={"Location": grant.location, **NO_STORE},

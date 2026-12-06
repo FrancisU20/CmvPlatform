@@ -2,6 +2,7 @@ import json
 import time
 from collections.abc import Callable
 from http import HTTPStatus
+from typing import Final
 
 from aws_lambda_powertools.event_handler import APIGatewayHttpResolver, Response
 from aws_lambda_powertools.event_handler.middlewares import NextMiddleware
@@ -16,18 +17,25 @@ from app_bff.entrypoints.problem_response import PROBLEM_MEDIA_TYPE, problem_res
 
 type Middleware = Callable[[APIGatewayHttpResolver, NextMiddleware], Response[str]]
 
+REJECTED_CODE_CONTEXT: Final = "rejected_code"
+UNMATCHED_ROUTE: Final = "UNMATCHED"
 
-def _outcome(status: int) -> Outcome:
+
+def _outcome(status: int, rejected_code: str | None) -> Outcome:
     if status >= HTTPStatus.INTERNAL_SERVER_ERROR:
         return Outcome.FAILED
-    return Outcome.REJECTED if status >= HTTPStatus.BAD_REQUEST else Outcome.SUCCEEDED
+    return Outcome.REJECTED if status >= HTTPStatus.BAD_REQUEST or rejected_code else Outcome.SUCCEEDED
 
 
-def _error_code(response: Response[str]) -> str | None:
+def _problem_code(response: Response[str]) -> str | None:
     if response.content_type != PROBLEM_MEDIA_TYPE or not isinstance(response.body, str):
         return None
     code = json.loads(response.body).get("code")
     return code if isinstance(code, str) else None
+
+
+def _operation(method: str, route: str, error_code: str | None) -> str:
+    return f"{method} {UNMATCHED_ROUTE if error_code == ProblemCode.ROUTE_NOT_FOUND else route}"
 
 
 def _guarded(app: APIGatewayHttpResolver, next_middleware: NextMiddleware) -> Response[str]:
@@ -45,13 +53,17 @@ def request_middleware(logger: StructuredLogger) -> Middleware:
         started = time.monotonic()
         event = app.current_event
         logger.bind_request(event.request_context.request_id, event.headers.get("traceparent"))
+        route = app.request.route
         response = _guarded(app, next_middleware)
+        rejected = app.context.get(REJECTED_CODE_CONTEXT)
+        rejected_code = rejected if isinstance(rejected, str) else None
+        error_code = _problem_code(response) or rejected_code
         logger.record(
             LogEvent(
-                operation=f"{event.request_context.http.method} {event.request_context.route_key}",
-                outcome=_outcome(response.status_code),
+                operation=_operation(event.request_context.http.method, route, error_code),
+                outcome=_outcome(response.status_code, rejected_code),
                 duration_ms=int((time.monotonic() - started) * 1000),
-                error_code=_error_code(response),
+                error_code=error_code,
             )
         )
         return response

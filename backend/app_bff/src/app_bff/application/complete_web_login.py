@@ -1,5 +1,7 @@
 import hmac
+import urllib.parse
 from dataclasses import dataclass
+from typing import Final
 
 from app_bff.application.bff_errors import identity_unavailable, login_rejected
 from app_bff.application.identity_rejected import IdentityRejectedError
@@ -20,6 +22,8 @@ from app_bff.domain.secret_digest import secret_digest
 from app_bff.domain.session_policy import SESSION_LIFETIME_SECONDS
 from app_bff.domain.token_set import TokenSet
 from app_bff.domain.web_session import WebSession
+
+LOGIN_ERROR_PARAMETER: Final = "loginError"
 
 
 @dataclass(frozen=True)
@@ -51,6 +55,13 @@ class CompleteWebLogin:
         except IdentityRejectedError as error:
             raise login_rejected() from error
         return self._open_session(account_id, tokens)
+
+    def failure_location(self, problem_code: str) -> str:
+        query = urllib.parse.urlencode({LOGIN_ERROR_PARAMETER: problem_code})
+        return f"{self._app_location()}?{query}"
+
+    def _app_location(self) -> str:
+        return f"{self._deps.settings.app_origin}{self._deps.settings.post_login_path}"
 
     def _valid_transaction(self, state: str, binder: str | None) -> LoginTransaction:
         transaction = self._deps.transactions.take(secret_digest(state))
@@ -84,5 +95,4 @@ class CompleteWebLogin:
                 version=1,
             )
         )
-        location = f"{self._deps.settings.app_origin}{self._deps.settings.post_login_path}"
-        return SessionGrant(cookie_secret, location, SESSION_LIFETIME_SECONDS)
+        return SessionGrant(cookie_secret, self._app_location(), SESSION_LIFETIME_SECONDS)

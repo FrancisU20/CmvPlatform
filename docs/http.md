@@ -54,6 +54,7 @@ Invitar por cédula responde siempre 201 con la invitación `Pending`, exista o 
 - La cookie `__Host-cmv_session` es opaca (256 bits), con `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/` y sin `Domain`. La tabla guarda solo su SHA-256.
 - Los tokens de Cognito se guardan cifrados con AES-GCM en la tabla del BFF y nunca salen del servidor.
 - Las peticiones web que modifican datos exigen `Origin` igual al de la app y `X-CSRF-Token`, que entrega `GET /web/session`.
+- `GET /auth/callback` que falla (cancelación o error de Cognito, `state` inválido, cookie binder ausente o intercambio rechazado) no crea sesión y redirige a la app con `?loginError=<code>`; la app muestra el aviso y limpia la URL.
 - `POST /auth/logout` con `Accept: application/json` responde 200 con `logoutUrl` de Managed Login; la app navega a esa URL para cerrar también la sesión de Cognito en el navegador.
 - Cerrar sesión en todos los dispositivos guarda `revokedBefore` por cuenta. El BFF rechaza con 401 la sesión web creada antes y el token móvil emitido antes, aunque el authorizer todavía lo acepte.
 
@@ -62,7 +63,8 @@ Invitar por cédula responde siempre 201 con la invitación `Pending`, exista o 
 - Formato RFC 9457 con `application/problem+json`: `type` (`urn:cmvplatform:problem:<código en kebab-case>`, por ejemplo `urn:cmvplatform:problem:idempotency-key-reused` para `IDEMPOTENCY_KEY_REUSED`), `title`, `status`, `code`, `requestId` y `detail` opcional; un 500 nunca expone el detalle interno. La validación por campo agrega `errors` con `field`, `code` y `message`.
 - La app decide solo con `code`.
 - Cada módulo define sus errores de negocio en Python; el adaptador HTTP del BFF los traduce.
-- API Gateway HTTP genera respuestas `{"message": ...}` que no se pueden personalizar. El cliente de React Native las normaliza a `GATEWAY_UNAUTHORIZED`, `GATEWAY_THROTTLED` y `GATEWAY_UNAVAILABLE`, y toma el `requestId` de `apigw-requestid`.
+- API Gateway HTTP genera respuestas `{"message": ...}` que no se pueden personalizar. El cliente de React Native las normaliza por estado: 401 y 403 a `GATEWAY_UNAUTHORIZED`, 404 a `GATEWAY_ROUTE_NOT_FOUND`, 413 a `GATEWAY_PAYLOAD_TOO_LARGE`, 429 a `GATEWAY_THROTTLED` y cualquier otro a `GATEWAY_UNAVAILABLE`, y toma el `requestId` de `apigw-requestid`.
+- Con dominio propio, el endpoint `execute-api` queda deshabilitado; la web llega al HTTP API por CloudFront y el dominio de la API como origen, y la app móvil por ese mismo dominio.
 
 ## Contratos internos y CI
 

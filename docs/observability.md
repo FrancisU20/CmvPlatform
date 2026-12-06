@@ -5,6 +5,7 @@
 - `backend/observability` emite JSON estructurado con Powertools Logger desde `entrypoints` y `adapters`. El dominio no depende de Powertools, CloudWatch ni ADOT.
 - Campos permitidos: `timestamp`, `level`, `service`, `environment`, `operation`, `requestId`, `outcome`, `durationMs`, `errorCode`, `traceId`, `eventId` y `originRequestId`. El formateador descarta cualquier otro campo, incluido el texto del mensaje y las excepciones.
 - Nunca se registran payloads completos, credenciales, cookies, tokens, cédulas o HMAC completos, fechas de nacimiento, imágenes, texto OCR, correos personales, IP ni mensajes crudos de integraciones o proveedores. La misma regla aplica a los spans.
+- `operation` es el método más la ruta registrada en el BFF (por ejemplo `GET /web/session`), nunca el path crudo; una ruta inexistente se registra como `UNMATCHED`.
 - Nivel `INFO` y retención de 7 días para logs técnicos de DEV. La auditoría de negocio vive en la tabla de cada módulo con su propia retención.
 - Logs de acceso de API Gateway: `requestId`, `routeKey`, `status` y `responseLatency`.
 

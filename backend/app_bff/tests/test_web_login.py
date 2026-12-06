@@ -3,7 +3,7 @@ import urllib.parse
 
 import pytest
 from app_bff.domain.pkce import code_challenge
-from app_bff_doubles.bff_harness import BffHarness, cookie_value, header, set_cookies
+from app_bff_doubles.bff_harness import APP_ORIGIN, BffHarness, cookie_value, header, set_cookies
 
 
 def _state_and_binder(harness: BffHarness) -> tuple[str, str, str]:
@@ -46,6 +46,22 @@ def test_web_login_tampered_callback_rejects_without_session(harness: BffHarness
 
     rejected = harness.call("GET", "/auth/callback", query={"code": "code-2", "state": callback_state}, cookies=cookies)
 
-    assert rejected["statusCode"] == 401
-    assert json.loads(str(rejected["body"]))["code"] == "LOGIN_REJECTED"
+    assert rejected["statusCode"] == 302
+    assert header(rejected, "Location") == f"{APP_ORIGIN}/?loginError=LOGIN_REJECTED"
     assert not [cookie for cookie in set_cookies(rejected) if cookie.startswith("__Host-cmv_session=")]
+
+
+def test_web_login_provider_error_redirects_to_app_and_logs_rejection(harness: BffHarness) -> None:
+    state, _, binder = _state_and_binder(harness)
+
+    rejected = harness.call(
+        "GET",
+        "/auth/callback",
+        query={"error": "access_denied", "state": state},
+        cookies=[f"__Host-cmv_login={binder}"],
+    )
+
+    logged = json.loads(harness.log.getvalue().splitlines()[-1])
+    assert header(rejected, "Location") == f"{APP_ORIGIN}/?loginError=REQUEST_INVALID"
+    assert any(cookie.startswith("__Host-cmv_login=;") for cookie in set_cookies(rejected))
+    assert (logged["outcome"], logged["errorCode"]) == ("rejected", "REQUEST_INVALID")
