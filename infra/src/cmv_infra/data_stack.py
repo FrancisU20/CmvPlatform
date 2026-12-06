@@ -11,6 +11,7 @@ from cmv_infra.resource_name import resource_name
 PARTITION_KEY: Final = "pk"
 SORT_KEY: Final = "sk"
 EXPIRY_ATTRIBUTE: Final = "expiresAt"
+STREAMED_TABLES: Final = frozenset({ModuleTable.ORGANIZATIONS})
 
 
 class DataStack(Stack):
@@ -29,6 +30,7 @@ class DataStack(Stack):
             sort_key=dynamodb.Attribute(name=SORT_KEY, type=dynamodb.AttributeType.STRING),
             billing=dynamodb.Billing.on_demand(),
             time_to_live_attribute=EXPIRY_ATTRIBUTE,
+            dynamo_stream=dynamodb.StreamViewType.NEW_IMAGE if table in STREAMED_TABLES else None,
             deletion_protection=True,
             removal_policy=RemovalPolicy.RETAIN,
         )
