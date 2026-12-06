@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING, Final
 from botocore.exceptions import ClientError
 
 from people.adapters.dynamodb_item import (
+    CONDITION_FAILED_REASON,
     EXPIRES_AT,
     TRANSACTION_CANCELED,
     Item,
@@ -47,6 +48,13 @@ def _process_key(tenant_id: str, process_reference: str) -> dict[str, AttributeV
 
 def _error_code(error: ClientError) -> str:
     return str(error.response.get("Error", {}).get("Code", ""))
+
+
+def _condition_failed(error: ClientError) -> bool:
+    reasons = error.response.get("CancellationReasons", [])
+    return _error_code(error) == TRANSACTION_CANCELED and any(
+        reason.get("Code") == CONDITION_FAILED_REASON for reason in reasons
+    )
 
 
 class DynamoDbPersonRepository:
@@ -121,7 +129,7 @@ class DynamoDbPersonRepository:
                 ]
             )
         except ClientError as error:
-            if _error_code(error) == TRANSACTION_CANCELED:
+            if _condition_failed(error):
                 return False
             raise
         return True
@@ -141,7 +149,7 @@ class DynamoDbPersonRepository:
         try:
             self._client.transact_write_items(TransactItems=[process, *self._renewal(reference)])
         except ClientError as error:
-            if _error_code(error) != TRANSACTION_CANCELED:
+            if not _condition_failed(error):
                 raise
             return self.find_by_process(reference.tenant_id, reference.process_reference)
         return reference.person_id
@@ -202,7 +210,7 @@ class DynamoDbPersonRepository:
                 ]
             )
         except ClientError as error:
-            if _error_code(error) == TRANSACTION_CANCELED:
+            if _condition_failed(error):
                 raise PeopleError(PeopleProblem.REGISTRATION_NOT_FOUND, ProblemKind.NOT_FOUND) from error
             raise
 

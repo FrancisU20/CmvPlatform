@@ -8,6 +8,7 @@ PARTITION_KEY: Final = "pk"
 SORT_KEY: Final = "sk"
 EXPIRES_AT: Final = "expiresAt"
 TRANSACTION_CANCELED: Final = "TransactionCanceledException"
+CONDITION_FAILED_REASON: Final = "ConditionalCheckFailed"
 
 type Item = Mapping[str, AttributeValueTypeDef]
 
