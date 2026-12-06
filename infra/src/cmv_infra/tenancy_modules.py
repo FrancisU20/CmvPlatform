@@ -69,7 +69,10 @@ class TenancyModules(Construct):
         organizations_table = tables[ModuleTable.ORGANIZATIONS]
         people_table = tables[ModuleTable.PEOPLE]
         self.people = self._function(
-            "PeopleApi", _spec("people", PEOPLE_PACKAGE, "people.entrypoints.handler.api_handler"), people_table
+            "PeopleApi",
+            _spec("people", PEOPLE_PACKAGE, "people.entrypoints.handler.api_handler"),
+            people_table,
+            writes=False,
         )
         people_process = self._function(
             "PeopleProcess",
@@ -138,7 +141,7 @@ class TenancyModules(Construct):
         self._alarm("RelayDeadLetterAlarm", "organizations-relay-dlq", relay_dead_letters, alarm_topic)
 
     def _function(
-        self, construct_id: str, spec: ModuleFunctionSpec, table: dynamodb.ITableV2 | None
+        self, construct_id: str, spec: ModuleFunctionSpec, table: dynamodb.ITableV2 | None, *, writes: bool = True
     ) -> lambda_.Function:
         table_environment = {"TABLE_NAME": table.table_name} if table is not None else {}
         function = module_function(
@@ -146,8 +149,10 @@ class TenancyModules(Construct):
             self._settings,
             replace(spec, environment={**table_environment, **spec.environment}),
         )
-        if table is not None:
+        if table is not None and writes:
             table.grant_read_write_data(function)
+        if table is not None and not writes:
+            table.grant_read_data(function)
         return function
 
     def _queue(self, construct_id: str, component: str, dead_letters: sqs.DeadLetterQueue | None) -> sqs.Queue:

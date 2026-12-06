@@ -140,6 +140,11 @@ def test_app_stack_alerts_the_configured_email_on_api_server_errors() -> None:
     )
 
 
+def _environment(template: Template, function_name: str) -> set[str]:
+    functions = template.find_resources("AWS::Lambda::Function", {"Properties": {"FunctionName": function_name}})
+    return {name for function in functions.values() for name in function["Properties"]["Environment"]["Variables"]}
+
+
 def test_app_stack_relays_the_enrollment_outbox_to_a_process_queue_with_dead_letters() -> None:
     _, app = _stacks()
 
@@ -164,6 +169,12 @@ def test_app_stack_relays_the_enrollment_outbox_to_a_process_queue_with_dead_let
     }
     assert "OnFailure" in stream_mapping["DestinationConfig"]
     assert alarms == ["cmv-dev-api-5xx", "cmv-dev-organizations-process-dlq", "cmv-dev-organizations-relay-dlq"]
+    assert _environment(app, "cmv-dev-organizations-relay") == {
+        "ENVIRONMENT",
+        "POWERTOOLS_SERVICE_NAME",
+        "PROCESS_QUEUE_URL",
+    }
+    assert {"TABLE_NAME", "PEOPLE_PROCESS_FUNCTION"} <= _environment(app, "cmv-dev-organizations-process")
     app.has_resource_properties(
         "AWS::Lambda::Function",
         {
