@@ -46,24 +46,34 @@ paths:
       tags: [auth]
       operationId: completeWebLogin
       summary: Recibe el código de autorización y crea la sesión opaca
+      description: >-
+        Si el inicio de sesión falla no crea sesión y redirige a la app con loginError igual al código del problema
+        (REQUEST_INVALID, LOGIN_REJECTED o IDENTITY_PROVIDER_UNAVAILABLE).
       parameters:
         - name: code
           in: query
-          required: true
+          required: false
           schema:
             type: string
             minLength: 1
             maxLength: 2048
         - name: state
           in: query
-          required: true
+          required: false
           schema:
             type: string
             minLength: 16
             maxLength: 512
+        - name: error
+          in: query
+          required: false
+          description: Error que Cognito envía en lugar del código
+          schema:
+            type: string
+            maxLength: 128
       responses:
         "302":
-          description: Sesión creada; redirección a la app sin tokens en la URL
+          description: Sesión creada, o inicio de sesión fallido con loginError; redirección a la app sin tokens en la URL
           headers:
             Set-Cookie:
               description: __Host-cmv_session con Secure, HttpOnly, SameSite=Lax y Path=/
@@ -75,12 +85,6 @@ paths:
                 format: uri
             apigw-requestid:
               $ref: "#/components/headers/RequestId"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "503":
-          $ref: "#/components/responses/ServiceUnavailable"
   /auth/logout:
     post:
       tags: [auth]

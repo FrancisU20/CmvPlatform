@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { createApiClient } from "../api/api-client.ts";
 import type { CommandOptions } from "../api/command-options.ts";
+import { hasLoginError, withLoginError } from "./login-error.ts";
 import { readLogoutUrl } from "./read-logout-url.ts";
 import { readSession, type SessionPayload } from "./read-session.ts";
 import type { SessionActions } from "./session-actions.ts";
@@ -24,13 +25,20 @@ export function useWebSession(): { status: SessionStatus; actions: SessionAction
       }),
     [],
   );
-  const refresh = useCallback(async () => {
-    const outcome = readSession(await client.get("/web/session"));
-    setStatus(outcome.status);
-    setSession(outcome.session);
-  }, [client]);
+  const refresh = useCallback(
+    async (search = "") => {
+      const outcome = readSession(await client.get("/web/session"));
+      setStatus(withLoginError(outcome.status, search));
+      setSession(outcome.session);
+    },
+    [client],
+  );
   useEffect(() => {
-    void refresh();
+    const search = window.location.search;
+    if (hasLoginError(search)) {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+    void refresh(search);
   }, [refresh]);
   const actions: SessionActions = {
     signIn: () => {

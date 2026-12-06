@@ -15,6 +15,8 @@ async function normalized(response: Response) {
 
 [
   { status: 401, message: "Unauthorized", code: "GATEWAY_UNAUTHORIZED" },
+  { status: 404, message: "Not Found", code: "GATEWAY_ROUTE_NOT_FOUND" },
+  { status: 413, message: "Request Entity Too Large", code: "GATEWAY_PAYLOAD_TOO_LARGE" },
   { status: 429, message: "Too Many Requests", code: "GATEWAY_THROTTLED" },
   { status: 500, message: "Internal Server Error", code: "GATEWAY_UNAVAILABLE" },
   { status: 503, message: "Service Unavailable", code: "GATEWAY_UNAVAILABLE" },

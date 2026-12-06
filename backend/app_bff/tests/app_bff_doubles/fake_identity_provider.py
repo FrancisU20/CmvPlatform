@@ -30,6 +30,8 @@ class FakeIdentityProvider:
 
     def exchange_code(self, code: str, code_verifier: str) -> TokenSet:
         self.code_verifiers.append(code_verifier)
+        if self.unavailable:
+            raise IdentityUnavailableError
         return self._tokens(f"synthetic-{code}")
 
     def refresh(self, tokens: TokenSet) -> TokenSet:

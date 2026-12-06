@@ -40,6 +40,11 @@ KEY_RING = KeyRing("k1", {"k1": b"s" * 32})
 type HttpResult = dict[str, object]
 
 
+def gateway_route_key(path: str) -> str:
+    prefix = path.split("/")[1]
+    return f"ANY /{prefix}/{{proxy+}}"
+
+
 @dataclass
 class BffHarness:
     app: APIGatewayHttpResolver
@@ -55,7 +60,7 @@ class BffHarness:
         claims = parts.get("claims")
         event = {
             "version": "2.0",
-            "routeKey": f"{method} {path}",
+            "routeKey": gateway_route_key(path),
             "rawPath": path,
             "rawQueryString": urllib.parse.urlencode(query) if isinstance(query, dict) else "",
             "queryStringParameters": query or None,
@@ -65,7 +70,7 @@ class BffHarness:
             "requestContext": {
                 "requestId": "synthetic-apigw-1",
                 "stage": "$default",
-                "routeKey": f"{method} {path}",
+                "routeKey": gateway_route_key(path),
                 "http": {"method": method, "path": path, "sourceIp": "192.0.2.1", "protocol": "HTTP/1.1"},
                 **({"authorizer": {"jwt": {"claims": claims, "scopes": None}}} if claims else {}),
             },
