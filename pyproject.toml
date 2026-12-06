@@ -16,7 +16,7 @@ dev = [
     "pyyaml>=6.0.3,<7",
     "types-pyyaml>=6.0.12.20261113",
     "moto[dynamodb,ssm,cognitoidp]>=5.2.5,<6",
-    "boto3-stubs[dynamodb,ssm,cognito-idp]>=1.44,<2",
+    "boto3-stubs[dynamodb,ssm,cognito-idp,lambda,sqs]>=1.44,<2",
 ]
 
 [tool.uv]
@@ -86,13 +86,14 @@ mypy_path = [
     "$MYPY_CONFIG_FILE_DIR/tools/src",
     "$MYPY_CONFIG_FILE_DIR/backend/app_bff/tests",
     "$MYPY_CONFIG_FILE_DIR/backend/people/tests/support",
+    "$MYPY_CONFIG_FILE_DIR/backend/organizations/tests/support",
 ]
 
 [tool.pytest.ini_options]
 addopts = "--import-mode=importlib --strict-markers"
 testpaths = ["backend", "infra", "tools"]
 norecursedirs = ["cdk.out", "node_modules", ".venv"]
-pythonpath = ["backend/app_bff/tests", "backend/people/tests/support"]
+pythonpath = ["backend/app_bff/tests", "backend/people/tests/support", "backend/organizations/tests/support"]
 
 [tool.importlinter]
 root_packages = [

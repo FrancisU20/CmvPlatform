@@ -1,6 +1,5 @@
 from collections.abc import Callable, Mapping
 
-from messaging.invocation_rejected_error import InvocationRejectedError
 from messaging.json_value import JsonValue
 from messaging.message_fields import identifier, text
 from messaging.module_invocation import ModuleInvocation
@@ -46,8 +45,6 @@ class OperationDispatcher:
             return ModuleResult.failed(PeopleProblem.OPERATION_UNKNOWN, ProblemKind.VALIDATION)
         try:
             return handler(invocation)
-        except InvocationRejectedError:
-            return ModuleResult.failed(PeopleProblem.REQUEST_INVALID, ProblemKind.VALIDATION)
         except PeopleError as error:
             return ModuleResult.failed(error.problem, error.kind)
 

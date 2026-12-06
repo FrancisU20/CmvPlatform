@@ -1,6 +1,7 @@
 import io
 from dataclasses import dataclass
 
+from messaging.invocation_endpoint import InvocationEndpoint
 from mypy_boto3_dynamodb.client import DynamoDBClient
 from observability.structured_logger import StructuredLogger
 from people.adapters.dynamodb_person_repository import DynamoDbPersonRepository
@@ -9,7 +10,6 @@ from people.application.confirm_person_registration import ConfirmPersonRegistra
 from people.application.register_in_tenant import RegisterInTenant
 from people.application.resolve_person_for_account import ResolvePersonForAccount
 from people.entrypoints.handler import API_OPERATIONS, PROCESS_OPERATIONS
-from people.entrypoints.invocation_handler import InvocationHandler
 from people.entrypoints.operation_dispatcher import OperationDispatcher
 from people.entrypoints.people_services import PeopleServices
 
@@ -31,10 +31,10 @@ class SettableClock:
 class PeopleHarness:
     dynamodb: DynamoDBClient
     clock: SettableClock
-    api: InvocationHandler
-    process: InvocationHandler
+    api: InvocationEndpoint
+    process: InvocationEndpoint
 
-    def invoke(self, handler: InvocationHandler, operation: str, payload: dict[str, object]) -> dict[str, object]:
+    def invoke(self, handler: InvocationEndpoint, operation: str, payload: dict[str, object]) -> dict[str, object]:
         message = {
             "version": 1,
             "operation": operation,
@@ -59,6 +59,6 @@ def build_people_harness(dynamodb: DynamoDBClient) -> PeopleHarness:
     return PeopleHarness(
         dynamodb,
         clock,
-        InvocationHandler(OperationDispatcher(services, API_OPERATIONS), logger),
-        InvocationHandler(OperationDispatcher(services, PROCESS_OPERATIONS), logger),
+        InvocationEndpoint(OperationDispatcher(services, API_OPERATIONS).dispatch, logger),
+        InvocationEndpoint(OperationDispatcher(services, PROCESS_OPERATIONS).dispatch, logger),
     )

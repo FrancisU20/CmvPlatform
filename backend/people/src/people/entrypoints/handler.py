@@ -2,11 +2,11 @@ from functools import cache
 from typing import Final
 
 from aws_lambda_powertools.utilities.typing import LambdaContext
+from messaging.invocation_endpoint import InvocationEndpoint
 from messaging.json_value import JsonValue
 from observability.structured_logger import StructuredLogger
 
 from people.entrypoints.composition import build_services
-from people.entrypoints.invocation_handler import InvocationHandler
 from people.entrypoints.operation_dispatcher import OperationDispatcher
 from people.entrypoints.people_operation import PeopleOperation
 from people.entrypoints.people_settings import PeopleSettings
@@ -19,10 +19,10 @@ type InvocationMessage = dict[str, JsonValue]
 
 
 @cache
-def _handler(allowed: frozenset[PeopleOperation]) -> InvocationHandler:
+def _handler(allowed: frozenset[PeopleOperation]) -> InvocationEndpoint:
     settings = PeopleSettings.from_environment()
     dispatcher = OperationDispatcher(build_services(settings), allowed)
-    return InvocationHandler(dispatcher, StructuredLogger(SERVICE_NAME, settings.environment))
+    return InvocationEndpoint(dispatcher.dispatch, StructuredLogger(SERVICE_NAME, settings.environment))
 
 
 def api_handler(event: InvocationMessage, context: LambdaContext) -> InvocationMessage:

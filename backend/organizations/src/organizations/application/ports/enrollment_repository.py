@@ -1,0 +1,26 @@
+from typing import Protocol
+
+from organizations.application.enrollment_start import EnrollmentStart
+from organizations.application.idempotency_scope import IdempotencyScope
+from organizations.application.membership_creation import MembershipCreation
+from organizations.application.stored_reply import StoredReply
+from organizations.domain.enrollment import Enrollment
+from organizations.domain.rejection_reason import RejectionReason
+
+
+class EnrollmentRepository(Protocol):
+    def find(self, tenant_id: str, account_id: str) -> Enrollment | None: ...
+
+    def find_reply(self, scope: IdempotencyScope) -> StoredReply | None: ...
+
+    def start(self, start: EnrollmentStart) -> bool: ...
+
+    def remember(self, scope: IdempotencyScope, stored: StoredReply, now: int) -> bool: ...
+
+    def record_person(self, enrollment: Enrollment, person_id: str) -> bool: ...
+
+    def create_membership(self, enrollment: Enrollment, now: int) -> MembershipCreation: ...
+
+    def complete(self, enrollment: Enrollment) -> bool: ...
+
+    def reject(self, enrollment: Enrollment, reason: RejectionReason) -> bool: ...
