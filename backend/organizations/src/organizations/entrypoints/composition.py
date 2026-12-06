@@ -19,10 +19,11 @@ from organizations.entrypoints.relay_settings import RelaySettings
 def build_services(settings: OrganizationsSettings) -> OrganizationsServices:
     dynamodb = boto3.client("dynamodb", region_name=settings.region)
     tenants = DynamoDbTenantDirectory(dynamodb, settings.table_name)
-    enrollments = DynamoDbEnrollmentRepository(dynamodb, settings.table_name)
+    clock = SystemClock()
+    enrollments = DynamoDbEnrollmentRepository(dynamodb, settings.table_name, clock)
     return OrganizationsServices(
         get_enrollment_options=GetEnrollmentOptions(tenants),
-        start_enrollment=StartEnrollment(tenants, enrollments, SystemClock()),
+        start_enrollment=StartEnrollment(tenants, enrollments, clock),
         get_my_enrollment=GetMyEnrollment(enrollments),
         resolve_membership_context=ResolveMembershipContext(
             tenants, DynamoDbMembershipDirectory(dynamodb, settings.table_name)
@@ -31,11 +32,12 @@ def build_services(settings: OrganizationsSettings) -> OrganizationsServices:
 
 
 def build_advance(settings: OrganizationsSettings, people_function: str) -> AdvanceEnrollment:
+    clock = SystemClock()
     enrollments = DynamoDbEnrollmentRepository(
-        boto3.client("dynamodb", region_name=settings.region), settings.table_name
+        boto3.client("dynamodb", region_name=settings.region), settings.table_name, clock
     )
     people = LambdaPeopleRegistry(boto3.client("lambda", region_name=settings.region), people_function)
-    return AdvanceEnrollment(enrollments, people, SystemClock())
+    return AdvanceEnrollment(enrollments, people, clock)
 
 
 def build_sender(settings: RelaySettings) -> SqsOutboxSender:

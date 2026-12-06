@@ -11,7 +11,7 @@ from organizations.domain.enrollment import Enrollment
 class FakePeopleRegistry:
     unavailable: bool = False
     rejected: bool = False
-    confirmation_rejected: bool = False
+    confirmation_rejection: str | None = None
     registered: dict[str, str] = field(default_factory=dict)
     confirmed: set[str] = field(default_factory=set)
     after_register: Callable[[], None] | None = None
@@ -31,6 +31,6 @@ class FakePeopleRegistry:
     def confirm(self, enrollment: Enrollment, trace: ProcessTrace) -> None:
         if self.unavailable:
             raise PeopleUnavailableError
-        if self.confirmation_rejected:
-            raise PeopleRejectedError("REGISTRATION_NOT_FOUND")
+        if self.confirmation_rejection is not None:
+            raise PeopleRejectedError(self.confirmation_rejection)
         self.confirmed.add(self.registered[enrollment.account_id])

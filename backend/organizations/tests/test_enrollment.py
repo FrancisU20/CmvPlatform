@@ -3,6 +3,7 @@ from unittest.mock import ANY
 
 import pytest
 from organizations.domain.enrollment_policy import EnrollmentPolicy
+from organizations.domain.enrollment_retention import OPEN_ENROLLMENT_RETENTION_SECONDS
 from organizations.domain.site_status import SiteStatus
 from organizations.domain.tenant_lifecycle import TenantLifecycle
 from organizations_doubles.organizations_harness import (
@@ -130,12 +131,12 @@ def test_advance_enrollment_people_unavailable_is_retried_until_completed(organi
 def test_advance_enrollment_lost_person_rejects_and_withdraws_so_a_new_enrollment_completes(
     organizations: OrganizationsHarness,
 ) -> None:
-    organizations.people.confirmation_rejected = True
+    organizations.people.confirmation_rejection = "REGISTRATION_NOT_FOUND"
     organizations.start()
     organizations.relay_pending()
     rejected = _enrollment_item(organizations)
     withdrawn = _membership_status(organizations)
-    organizations.people.confirmation_rejected = False
+    organizations.people.confirmation_rejection = None
 
     organizations.start(key="6f1b8d0e-0000-4000-8000-000000000073")
     organizations.relay_pending()
@@ -143,6 +144,36 @@ def test_advance_enrollment_lost_person_rejects_and_withdraws_so_a_new_enrollmen
     assert rejected["rejection"] == {"S": "PERSON_REJECTED"}
     assert {"givenName", "familyName", "expiresAt"}.isdisjoint(rejected)
     assert withdrawn == "Withdrawn"
+    assert _status(organizations) == "Completed"
+    assert _membership_status(organizations) == "Pending"
+
+
+def test_advance_enrollment_other_confirmation_problem_is_retried_without_rejecting(
+    organizations: OrganizationsHarness,
+) -> None:
+    organizations.people.confirmation_rejection = "PERSON_CONFLICT"
+    organizations.start()
+
+    failed = organizations.relay_pending()
+
+    assert failed == {"batchItemFailures": [{"itemIdentifier": ANY}]}
+    assert _status(organizations) == "InProgress"
+    assert _membership_status(organizations) == "Pending"
+
+
+def test_start_enrollment_after_an_expired_enrollment_replaces_its_pending_membership(
+    organizations: OrganizationsHarness,
+) -> None:
+    organizations.people.confirmation_rejection = "PERSON_CONFLICT"
+    organizations.start()
+    organizations.relay_pending()
+    organizations.people.confirmation_rejection = None
+    organizations.clock.current += OPEN_ENROLLMENT_RETENTION_SECONDS + 1
+
+    restarted = organizations.start(key="6f1b8d0e-0000-4000-8000-000000000074")
+    organizations.relay_pending()
+
+    assert restarted["outcome"] == "Accepted"
     assert _status(organizations) == "Completed"
     assert _membership_status(organizations) == "Pending"
 

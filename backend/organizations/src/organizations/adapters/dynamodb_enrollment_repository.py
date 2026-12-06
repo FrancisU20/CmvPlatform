@@ -24,6 +24,7 @@ from organizations.application.enrollment_start import EnrollmentStart
 from organizations.application.enrollment_view import EnrollmentView
 from organizations.application.idempotency_scope import IdempotencyScope
 from organizations.application.membership_creation import MembershipCreation
+from organizations.application.ports.clock import Clock
 from organizations.application.stored_reply import StoredReply
 from organizations.domain.applicant_name import ApplicantName
 from organizations.domain.enrollment import Enrollment
@@ -60,6 +61,11 @@ def _reply_key(scope: IdempotencyScope) -> dict[str, AttributeValueTypeDef]:
     return item_key(
         tenant_partition(scope.tenant_id), f"{IDEMPOTENCY_PREFIX}{scope.account_id}#{scope.operation}#{scope.key}"
     )
+
+
+def _expired(item: Item, now: int) -> bool:
+    expires_at = item.get(EXPIRES_AT)
+    return expires_at is not None and int(expires_at["N"]) <= now
 
 
 def _enrollment(item: Item) -> Enrollment:
@@ -109,15 +115,18 @@ def _error_code(error: ClientError) -> str:
 
 
 class DynamoDbEnrollmentRepository:
-    def __init__(self, client: DynamoDBClient, table_name: str) -> None:
+    def __init__(self, client: DynamoDBClient, table_name: str, clock: Clock) -> None:
         self._client = client
         self._table = table_name
+        self._clock = clock
 
     def find(self, tenant_id: str, account_id: str) -> Enrollment | None:
         item = self._client.get_item(
             TableName=self._table, Key=enrollment_key(tenant_id, account_id), ConsistentRead=True
         ).get("Item")
-        return None if item is None else _enrollment(item)
+        if item is None or _expired(item, self._clock.now()):
+            return None
+        return _enrollment(item)
 
     def find_reply(self, scope: IdempotencyScope) -> StoredReply | None:
         item = self._client.get_item(TableName=self._table, Key=_reply_key(scope), ConsistentRead=True).get("Item")
@@ -157,8 +166,13 @@ class DynamoDbEnrollmentRepository:
                             "familyName": string(applicant.family_name),
                             EXPIRES_AT: number(start.now + OPEN_ENROLLMENT_RETENTION_SECONDS),
                         },
-                        "ConditionExpression": f"attribute_not_exists(pk) OR {STATUS} = :rejected",
-                        "ExpressionAttributeValues": {":rejected": string(EnrollmentStatus.REJECTED.value)},
+                        "ConditionExpression": (
+                            f"attribute_not_exists(pk) OR {STATUS} = :rejected OR {EXPIRES_AT} <= :now"
+                        ),
+                        "ExpressionAttributeValues": {
+                            ":rejected": string(EnrollmentStatus.REJECTED.value),
+                            ":now": number(start.now),
+                        },
                     }
                 },
                 self._reply_put(start.scope, start.stored, start.now),
@@ -205,8 +219,15 @@ class DynamoDbEnrollmentRepository:
                                 MEMBERSHIP_STATUS: string(MembershipStatus.PENDING.value),
                                 "primarySiteId": string(enrollment.primary_site_id),
                             },
-                            "ConditionExpression": f"attribute_not_exists(pk) OR {MEMBERSHIP_STATUS} = :withdrawn",
-                            "ExpressionAttributeValues": {":withdrawn": string(MembershipStatus.WITHDRAWN.value)},
+                            "ConditionExpression": (
+                                f"attribute_not_exists(pk) OR {MEMBERSHIP_STATUS} = :withdrawn"
+                                f" OR ({MEMBERSHIP_STATUS} = :pending AND accountId = :account)"
+                            ),
+                            "ExpressionAttributeValues": {
+                                ":withdrawn": string(MembershipStatus.WITHDRAWN.value),
+                                ":pending": string(MembershipStatus.PENDING.value),
+                                ":account": string(enrollment.account_id),
+                            },
                         }
                     },
                     self._transition(

@@ -14,6 +14,7 @@ from organizations.domain.enrollment_status import EnrollmentStatus
 from organizations.domain.rejection_reason import RejectionReason
 
 MAX_TRANSITIONS: Final = 4
+REGISTRATION_NOT_FOUND: Final = "REGISTRATION_NOT_FOUND"
 
 type StepHandler = Callable[[Enrollment, ProcessTrace], None]
 
@@ -60,7 +61,9 @@ class AdvanceEnrollment:
     def _complete(self, enrollment: Enrollment, trace: ProcessTrace) -> None:
         try:
             self._people.confirm(enrollment, trace)
-        except PeopleRejectedError:
+        except PeopleRejectedError as error:
+            if error.code != REGISTRATION_NOT_FOUND:
+                raise
             self._enrollments.reject(enrollment, RejectionReason.PERSON_REJECTED)
             return
         self._enrollments.complete(enrollment)

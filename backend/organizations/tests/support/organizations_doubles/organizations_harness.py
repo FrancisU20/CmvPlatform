@@ -48,6 +48,7 @@ class SettableClock:
 @dataclass
 class OrganizationsHarness:
     dynamodb: DynamoDBClient
+    clock: SettableClock
     tenants: DynamoDbTenantDirectory
     enrollments: DynamoDbEnrollmentRepository
     people: FakePeopleRegistry
@@ -117,7 +118,7 @@ def message_body(message: str) -> dict[str, object]:
 def build_organizations_harness(dynamodb: DynamoDBClient) -> OrganizationsHarness:
     clock = SettableClock(START_TIME)
     tenants = DynamoDbTenantDirectory(dynamodb, TABLE_NAME)
-    enrollments = DynamoDbEnrollmentRepository(dynamodb, TABLE_NAME)
+    enrollments = DynamoDbEnrollmentRepository(dynamodb, TABLE_NAME, clock)
     provision = ProvisionTenant(tenants)
     provision.execute(*SYNTHETIC_TENANTS[0])
     provision.execute(*SYNTHETIC_TENANTS[1])
@@ -132,6 +133,7 @@ def build_organizations_harness(dynamodb: DynamoDBClient) -> OrganizationsHarnes
     logger = StructuredLogger(f"organizations-test-{uuid.uuid4()}", "test", logs)
     return OrganizationsHarness(
         dynamodb=dynamodb,
+        clock=clock,
         tenants=tenants,
         enrollments=enrollments,
         people=people,

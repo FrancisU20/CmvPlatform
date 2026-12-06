@@ -83,7 +83,7 @@ def build_module_world(dynamodb: DynamoDBClient, clock: MutableClock) -> ModuleW
         confirm_registration=ConfirmPersonRegistration(people),
     )
     tenants = DynamoDbTenantDirectory(dynamodb, ORGANIZATIONS_TABLE)
-    enrollments = DynamoDbEnrollmentRepository(dynamodb, ORGANIZATIONS_TABLE)
+    enrollments = DynamoDbEnrollmentRepository(dynamodb, ORGANIZATIONS_TABLE, clock)
     provision = ProvisionTenant(tenants)
     provision.execute(*SYNTHETIC_TENANTS[0])
     provision.execute(*SYNTHETIC_TENANTS[1])
