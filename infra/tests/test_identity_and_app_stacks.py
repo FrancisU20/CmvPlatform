@@ -89,7 +89,12 @@ def test_app_stack_with_custom_domain_serves_both_hosts_through_alias_records_an
         {"DistributionConfig": Match.object_like({"Aliases": ["cmv-dev-app.cmvplatform.example"]})},
     )
     app.has_resource_properties("AWS::ApiGatewayV2::DomainName", {"DomainName": "cmv-dev-api.cmvplatform.example"})
-    app.has_resource_properties("AWS::ApiGatewayV2::Api", {"DisableExecuteApiEndpoint": True})
+    api = next(iter(app.find_resources("AWS::ApiGatewayV2::Api").values()))
+    distribution_id = next(iter(app.find_resources("AWS::CloudFront::Distribution")))
+    bucket_policy = next(iter(app.find_resources("AWS::S3::BucketPolicy").values()))
+    assert api["Properties"]["DisableExecuteApiEndpoint"] is True
+    assert distribution_id in api["DependsOn"]
+    assert "s3:ListBucket" in json.dumps(bucket_policy["Properties"]["PolicyDocument"])
     app.has_resource_properties(
         "AWS::CloudFront::Distribution",
         {

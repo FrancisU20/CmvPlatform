@@ -10,7 +10,7 @@ from app_bff.domain.error_kind import ErrorKind
 from app_bff.domain.problem_code import ProblemCode
 from app_bff.entrypoints.bff_services import BffServices
 from app_bff.entrypoints.http_payload import JSON_MEDIA_TYPE, NO_STORE, json_response
-from app_bff.entrypoints.request_middleware import REJECTED_CODE_CONTEXT
+from app_bff.entrypoints.request_middleware import REDIRECTED_ERROR_CONTEXT
 from app_bff.entrypoints.session_cookie import (
     LOGIN_BINDER_COOKIE,
     SESSION_COOKIE,
@@ -62,7 +62,7 @@ def register_auth_routes(app: APIGatewayHttpResolver, services: BffServices) -> 
         try:
             grant = _complete_login(app, services)
         except BffError as error:
-            app.context[REJECTED_CODE_CONTEXT] = error.code
+            app.context[REDIRECTED_ERROR_CONTEXT] = error
             return Response(
                 status_code=HTTPStatus.FOUND,
                 headers={"Location": services.complete_login.failure_location(error.code), **NO_STORE},

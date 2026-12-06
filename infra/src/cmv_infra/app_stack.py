@@ -15,6 +15,8 @@ class AppStack(Stack):
         api = HttpApi(self, "HttpApi", settings, bff.function, inputs.identity)
         api.map_domain(settings, inputs.custom_domain)
         web = WebDistribution(self, "Web", settings, api.api, inputs.custom_domain)
+        if inputs.custom_domain is not None:
+            api.wait_for(web.distribution)
         CfnOutput(self, "DistributionDomain", value=web.distribution.distribution_domain_name)
         CfnOutput(self, "DistributionId", value=web.distribution.distribution_id)
         CfnOutput(self, "WebBucket", value=web.bucket.bucket_name)

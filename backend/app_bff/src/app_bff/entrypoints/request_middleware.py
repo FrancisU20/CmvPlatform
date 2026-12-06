@@ -17,14 +17,15 @@ from app_bff.entrypoints.problem_response import PROBLEM_MEDIA_TYPE, problem_res
 
 type Middleware = Callable[[APIGatewayHttpResolver, NextMiddleware], Response[str]]
 
-REJECTED_CODE_CONTEXT: Final = "rejected_code"
+REDIRECTED_ERROR_CONTEXT: Final = "redirected_error"
 UNMATCHED_ROUTE: Final = "UNMATCHED"
+FAILED_KINDS: Final = frozenset({ErrorKind.UNEXPECTED, ErrorKind.UNAVAILABLE})
 
 
-def _outcome(status: int, rejected_code: str | None) -> Outcome:
-    if status >= HTTPStatus.INTERNAL_SERVER_ERROR:
+def _outcome(status: int, redirected: BffError | None) -> Outcome:
+    if status >= HTTPStatus.INTERNAL_SERVER_ERROR or (redirected is not None and redirected.kind in FAILED_KINDS):
         return Outcome.FAILED
-    return Outcome.REJECTED if status >= HTTPStatus.BAD_REQUEST or rejected_code else Outcome.SUCCEEDED
+    return Outcome.REJECTED if status >= HTTPStatus.BAD_REQUEST or redirected is not None else Outcome.SUCCEEDED
 
 
 def _problem_code(response: Response[str]) -> str | None:
@@ -55,13 +56,13 @@ def request_middleware(logger: StructuredLogger) -> Middleware:
         logger.bind_request(event.request_context.request_id, event.headers.get("traceparent"))
         route = app.request.route
         response = _guarded(app, next_middleware)
-        rejected = app.context.get(REJECTED_CODE_CONTEXT)
-        rejected_code = rejected if isinstance(rejected, str) else None
-        error_code = _problem_code(response) or rejected_code
+        stored = app.context.get(REDIRECTED_ERROR_CONTEXT)
+        redirected = stored if isinstance(stored, BffError) else None
+        error_code = _problem_code(response) or (redirected.code if redirected else None)
         logger.record(
             LogEvent(
                 operation=_operation(event.request_context.http.method, route, error_code),
-                outcome=_outcome(response.status_code, rejected_code),
+                outcome=_outcome(response.status_code, redirected),
                 duration_ms=int((time.monotonic() - started) * 1000),
                 error_code=error_code,
             )

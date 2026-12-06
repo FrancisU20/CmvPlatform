@@ -81,6 +81,12 @@ class HttpApi(Construct):
             throttling_rate_limit=THROTTLE_RATE, throttling_burst_limit=THROTTLE_BURST
         )
 
+    def wait_for(self, dependency: Construct) -> None:
+        cfn_api = self.api.node.default_child
+        if cfn_api is None:
+            raise ValueError("the HTTP API must have a CloudFormation resource")
+        cfn_api.node.add_dependency(dependency)
+
     def map_domain(self, settings: EnvironmentSettings, custom_domain: CustomDomain | None) -> None:
         if custom_domain is None:
             return

@@ -51,17 +51,24 @@ def test_web_login_tampered_callback_rejects_without_session(harness: BffHarness
     assert not [cookie for cookie in set_cookies(rejected) if cookie.startswith("__Host-cmv_session=")]
 
 
-def test_web_login_provider_error_redirects_to_app_and_logs_rejection(harness: BffHarness) -> None:
+@pytest.mark.parametrize(
+    ("query", "unavailable", "code", "outcome"),
+    [
+        ({"error": "access_denied"}, False, "REQUEST_INVALID", "rejected"),
+        ({"code": "code-1"}, True, "IDENTITY_PROVIDER_UNAVAILABLE", "failed"),
+    ],
+)
+def test_web_login_provider_failure_redirects_to_app_and_logs_outcome(
+    harness: BffHarness, query: dict[str, str], unavailable: bool, code: str, outcome: str
+) -> None:
     state, _, binder = _state_and_binder(harness)
+    harness.identity.unavailable = unavailable
 
-    rejected = harness.call(
-        "GET",
-        "/auth/callback",
-        query={"error": "access_denied", "state": state},
-        cookies=[f"__Host-cmv_login={binder}"],
+    redirected = harness.call(
+        "GET", "/auth/callback", query=query | {"state": state}, cookies=[f"__Host-cmv_login={binder}"]
     )
 
     logged = json.loads(harness.log.getvalue().splitlines()[-1])
-    assert header(rejected, "Location") == f"{APP_ORIGIN}/?loginError=REQUEST_INVALID"
-    assert any(cookie.startswith("__Host-cmv_login=;") for cookie in set_cookies(rejected))
-    assert (logged["outcome"], logged["errorCode"]) == ("rejected", "REQUEST_INVALID")
+    assert header(redirected, "Location") == f"{APP_ORIGIN}/?loginError={code}"
+    assert any(cookie.startswith("__Host-cmv_login=;") for cookie in set_cookies(redirected))
+    assert (logged["outcome"], logged["errorCode"]) == (outcome, code)

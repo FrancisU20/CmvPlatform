@@ -89,7 +89,7 @@ export function useMobileSession(): { status: SessionStatus; actions: SessionAct
         await refresh();
       })
       .catch(() => {
-        setStatus({ kind: "signedOut", problemCode: LOGIN_FAILED });
+        setStatus({ kind: "signedOut", problemCode: LOGIN_FAILED, loginFailed: true });
       });
   }, [response, discovery, request, refresh]);
   const actions: SessionActions = {
