@@ -13,6 +13,7 @@ from organizations.application.resolve_membership_context import ResolveMembersh
 from organizations.application.start_enrollment import StartEnrollment
 from organizations.entrypoints.organizations_services import OrganizationsServices
 from organizations.entrypoints.organizations_settings import OrganizationsSettings
+from organizations.entrypoints.relay_settings import RelaySettings
 
 
 def build_services(settings: OrganizationsSettings) -> OrganizationsServices:
@@ -37,5 +38,5 @@ def build_advance(settings: OrganizationsSettings, people_function: str) -> Adva
     return AdvanceEnrollment(enrollments, people, SystemClock())
 
 
-def build_sender(settings: OrganizationsSettings, queue_url: str) -> SqsOutboxSender:
-    return SqsOutboxSender(boto3.client("sqs", region_name=settings.region), queue_url)
+def build_sender(settings: RelaySettings) -> SqsOutboxSender:
+    return SqsOutboxSender(boto3.client("sqs", region_name=settings.region), settings.queue_url)

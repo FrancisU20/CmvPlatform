@@ -8,10 +8,12 @@ from messaging.json_value import JsonValue
 from messaging.outbox_relay import first_unsent
 from observability.structured_logger import StructuredLogger
 
+from organizations.adapters.sqs_outbox_sender import SqsOutboxSender
 from organizations.entrypoints.composition import build_advance, build_sender, build_services
 from organizations.entrypoints.enrollment_messages import EnrollmentMessages
 from organizations.entrypoints.operation_dispatcher import OperationDispatcher
 from organizations.entrypoints.organizations_settings import OrganizationsSettings
+from organizations.entrypoints.relay_settings import RelaySettings
 
 SERVICE_NAME: Final = "organizations"
 
@@ -35,6 +37,11 @@ def _messages() -> EnrollmentMessages:
     return EnrollmentMessages(build_advance(settings, os.environ["PEOPLE_PROCESS_FUNCTION"]), _logger(settings))
 
 
+@cache
+def _sender() -> SqsOutboxSender:
+    return build_sender(RelaySettings.from_environment())
+
+
 def api_handler(event: LambdaEvent, context: LambdaContext) -> LambdaResult:
     return _endpoint().handle(event)
 
@@ -47,8 +54,6 @@ def process_handler(event: LambdaEvent, context: LambdaContext) -> LambdaResult:
 
 
 def relay_handler(event: dict[str, list[dict[str, dict[str, object]]]], context: LambdaContext) -> LambdaResult:
-    settings = OrganizationsSettings.from_environment()
-    sender = build_sender(settings, os.environ["PROCESS_QUEUE_URL"])
-    unsent = first_unsent(event.get("Records", []), sender.send)
+    unsent = first_unsent(event.get("Records", []), _sender().send)
     failures: list[JsonValue] = [] if unsent is None else [{"itemIdentifier": unsent}]
     return {"batchItemFailures": failures}
