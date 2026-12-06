@@ -1,6 +1,7 @@
 from typing import Protocol
 
 from people.application.account_link import AccountLink
+from people.application.existing_person_reference import ExistingPersonReference
 from people.application.provisional_registration import ProvisionalRegistration
 
 
@@ -11,6 +12,6 @@ class PersonRepository(Protocol):
 
     def register(self, registration: ProvisionalRegistration) -> bool: ...
 
-    def reference_existing(self, tenant_id: str, process_reference: str, person_id: str, expires_at: int) -> str: ...
+    def reference_existing(self, reference: ExistingPersonReference) -> str | None: ...
 
     def confirm(self, tenant_id: str, person_id: str, account_id: str) -> None: ...

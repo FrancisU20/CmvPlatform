@@ -3,7 +3,6 @@ from typing import TYPE_CHECKING, Final
 from botocore.exceptions import ClientError
 
 from people.adapters.dynamodb_item import (
-    CONDITIONAL_CHECK_FAILED,
     EXPIRES_AT,
     TRANSACTION_CANCELED,
     Item,
@@ -14,6 +13,7 @@ from people.adapters.dynamodb_item import (
     string,
 )
 from people.application.account_link import AccountLink
+from people.application.existing_person_reference import ExistingPersonReference
 from people.application.ports.clock import Clock
 from people.application.provisional_registration import ProvisionalRegistration
 from people.domain.people_error import PeopleError
@@ -126,22 +126,56 @@ class DynamoDbPersonRepository:
             raise
         return True
 
-    def reference_existing(self, tenant_id: str, process_reference: str, person_id: str, expires_at: int) -> str:
-        try:
-            self._client.put_item(
-                TableName=self._table,
-                Item={
-                    **_process_key(tenant_id, process_reference),
-                    PERSON_ID: string(person_id),
-                    EXPIRES_AT: number(expires_at),
+    def reference_existing(self, reference: ExistingPersonReference) -> str | None:
+        process: TransactWriteItemTypeDef = {
+            "Put": {
+                "TableName": self._table,
+                "Item": {
+                    **_process_key(reference.tenant_id, reference.process_reference),
+                    PERSON_ID: string(reference.person_id),
+                    EXPIRES_AT: number(reference.expires_at),
                 },
-                ConditionExpression="attribute_not_exists(pk)",
-            )
+                "ConditionExpression": "attribute_not_exists(pk)",
+            }
+        }
+        try:
+            self._client.transact_write_items(TransactItems=[process, *self._renewal(reference)])
         except ClientError as error:
-            if _error_code(error) != CONDITIONAL_CHECK_FAILED:
+            if _error_code(error) != TRANSACTION_CANCELED:
                 raise
-            return self.find_by_process(tenant_id, process_reference) or person_id
-        return person_id
+            return self.find_by_process(reference.tenant_id, reference.process_reference)
+        return reference.person_id
+
+    def _renewal(self, reference: ExistingPersonReference) -> tuple[TransactWriteItemTypeDef, ...]:
+        name = reference.renewed_name
+        if name is None:
+            return ()
+        expires_at = number(reference.expires_at)
+        return (
+            {
+                "Update": {
+                    "TableName": self._table,
+                    "Key": _person_key(reference.tenant_id, reference.person_id),
+                    "UpdateExpression": f"SET givenName = :given, familyName = :family, {EXPIRES_AT} = :expires",
+                    "ConditionExpression": f"attribute_exists({EXPIRES_AT}) AND accountId = :account",
+                    "ExpressionAttributeValues": {
+                        ":given": string(name.given_name),
+                        ":family": string(name.family_name),
+                        ":expires": expires_at,
+                        ":account": string(reference.account_id),
+                    },
+                }
+            },
+            {
+                "Update": {
+                    "TableName": self._table,
+                    "Key": _link_key(reference.tenant_id, reference.account_id),
+                    "UpdateExpression": f"SET {EXPIRES_AT} = :expires",
+                    "ConditionExpression": f"attribute_exists({EXPIRES_AT}) AND personId = :person",
+                    "ExpressionAttributeValues": {":expires": expires_at, ":person": string(reference.person_id)},
+                }
+            },
+        )
 
     def confirm(self, tenant_id: str, person_id: str, account_id: str) -> None:
         try:

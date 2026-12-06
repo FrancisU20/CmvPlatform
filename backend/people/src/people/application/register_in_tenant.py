@@ -1,5 +1,6 @@
 from typing import Final
 
+from people.application.existing_person_reference import ExistingPersonReference
 from people.application.ports.clock import Clock
 from people.application.ports.identifier_source import IdentifierSource
 from people.application.ports.person_repository import PersonRepository
@@ -32,9 +33,17 @@ class RegisterInTenant:
         expires_at = self._clock.now() + PROVISIONAL_RETENTION_SECONDS
         link = self._people.find_link(command.tenant_id, command.account_id)
         if link is not None and link.person_exists:
-            return self._people.reference_existing(
-                command.tenant_id, command.process_reference, link.person_id, expires_at
+            reused = self._people.reference_existing(
+                ExistingPersonReference(
+                    tenant_id=command.tenant_id,
+                    account_id=command.account_id,
+                    process_reference=command.process_reference,
+                    person_id=link.person_id,
+                    expires_at=expires_at,
+                    renewed_name=None if link.confirmed else command.name,
+                )
             )
+            return reused or self._attempt(command, remaining - 1)
         registration = ProvisionalRegistration(
             person=Person(self._identifiers.new_identifier(), command.tenant_id, command.account_id, command.name),
             process_reference=command.process_reference,

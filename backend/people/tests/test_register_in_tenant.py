@@ -1,12 +1,15 @@
 import pytest
 from people.domain.retention import PROVISIONAL_RETENTION_SECONDS
-from people_doubles.people_harness import ACCOUNT_ID, TENANT_ID, PeopleHarness
+from people_doubles.people_harness import ACCOUNT_ID, TABLE_NAME, TENANT_ID, PeopleHarness
 
 FIRST_REFERENCE = "6f1b8d0e-0000-4000-8000-000000000061"
 SECOND_REFERENCE = "6f1b8d0e-0000-4000-8000-000000000062"
 
 
-def _register(people: PeopleHarness, reference: str) -> dict[str, object]:
+THIRD_REFERENCE = "6f1b8d0e-0000-4000-8000-000000000063"
+
+
+def _register(people: PeopleHarness, reference: str, given_name: str = "Persona") -> dict[str, object]:
     return people.invoke(
         people.process,
         "RegisterInTenant",
@@ -14,7 +17,7 @@ def _register(people: PeopleHarness, reference: str) -> dict[str, object]:
             "accountId": ACCOUNT_ID,
             "tenantId": TENANT_ID,
             "processReference": reference,
-            "givenName": "Persona",
+            "givenName": given_name,
             "familyName": "Sintética",
         },
     )
@@ -51,6 +54,21 @@ def test_register_in_tenant_retry_and_new_reference_reuse_the_same_person(people
     reenrolled = _person_id(_register(people, SECOND_REFERENCE))
 
     assert first == retried == reenrolled
+
+
+def test_register_in_tenant_reusing_a_provisional_person_renews_its_name_and_retention(people: PeopleHarness) -> None:
+    first = _person_id(_register(people, FIRST_REFERENCE))
+    people.clock.current += PROVISIONAL_RETENTION_SECONDS - 10
+    _register(people, SECOND_REFERENCE, given_name="Corregida")
+    stored = people.dynamodb.get_item(
+        TableName=TABLE_NAME, Key={"pk": {"S": f"TENANT#{TENANT_ID}"}, "sk": {"S": f"PERSON#{first}"}}
+    )["Item"]
+    people.clock.current += 20
+
+    third = _person_id(_register(people, THIRD_REFERENCE))
+
+    assert stored["givenName"] == {"S": "Corregida"}
+    assert third == first
 
 
 def test_register_in_tenant_after_retention_creates_a_new_person(people: PeopleHarness) -> None:
