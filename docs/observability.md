@@ -32,8 +32,8 @@ Solo métricas nativas de Lambda, API Gateway y SQS, dentro de la cuota gratuita
 5. Errores `5xx` de la API.
 6. `Errors` agregado de Lambda.
 
-Sin métricas personalizadas, dashboards ni colas creadas solo para una alarma. El destinatario de las alarmas es configuración pendiente de DEV.
+Sin métricas personalizadas, dashboards ni colas creadas solo para una alarma. Las alarmas avisan por el tema SNS `cmv-{ambiente}-alarms`, con suscripción de correo tomada del contexto `alarmEmail`. La alarma de `5xx` de la API (`cmv-{ambiente}-api-5xx`, al menos un error en 5 minutos) está activa desde la etapa D; las de colas y DLQ se agregan con cada cola.
 
 ## Trazas
 
-ADOT y X-Ray quedan apagados hasta confirmar la ruta de exportación y su costo. Application Signals, Transaction Search y la exportación de métricas OpenTelemetry siguen desactivados. El recorrido BFF → Familia → outbox → SQS → Correo debe poder reconstruirse en CloudWatch solo con `requestId`.
+La Lambda del BFF tiene trazas activas de X-Ray con el muestreo por defecto, dentro del nivel gratuito. ADOT queda pendiente hasta que exista una capa para Python 3.14 en arm64; al adoptarlo se propaga `traceparent` W3C. Application Signals, Transaction Search y la exportación de métricas OpenTelemetry siguen desactivados. El recorrido BFF → Familia → outbox → SQS → Correo debe poder reconstruirse en CloudWatch solo con `requestId`.

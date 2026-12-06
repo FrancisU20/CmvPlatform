@@ -40,6 +40,14 @@ SERVICE_LINKED_ROLES: Final = (
     "delivery.logs.amazonaws.com",
     "replication.dynamodb.amazonaws.com",
 )
+ALARM_ACTIONS: Final = (
+    "cloudwatch:PutMetricAlarm",
+    "cloudwatch:DeleteAlarms",
+    "cloudwatch:DescribeAlarms",
+    "cloudwatch:TagResource",
+    "cloudwatch:UntagResource",
+    "cloudwatch:ListTagsForResource",
+)
 ACCOUNT_READ_ACTIONS: Final = (
     "dynamodb:DescribeLimits",
     "dynamodb:DescribeEndpoints",
@@ -84,6 +92,10 @@ def _named_resource_statements(scope: AccessScope) -> list[iam.PolicyStatement]:
         iam.PolicyStatement(actions=["dynamodb:*"], resources=[scope.arn("dynamodb", "table", pattern)]),
         iam.PolicyStatement(actions=["lambda:*"], resources=[scope.arn("lambda", "function", pattern, colon=True)]),
         iam.PolicyStatement(actions=["sqs:*"], resources=[scope.stack.format_arn(service="sqs", resource=pattern)]),
+        iam.PolicyStatement(actions=["sns:*"], resources=[scope.stack.format_arn(service="sns", resource=pattern)]),
+        iam.PolicyStatement(
+            actions=list(ALARM_ACTIONS), resources=[scope.arn("cloudwatch", "alarm", pattern, colon=True)]
+        ),
         iam.PolicyStatement(
             actions=["logs:*"],
             resources=[

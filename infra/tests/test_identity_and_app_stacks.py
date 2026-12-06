@@ -16,8 +16,8 @@ from cmv_infra.module_table import ModuleTable
 SYNTHETIC_ZONE = "Z0000000000000EXAMPLE"
 
 
-def _stacks(*, custom_domain: bool = False) -> tuple[Template, Template]:
-    context: dict[str, object] = {"aws:cdk:bundling-stacks": []}
+def _stacks(*, custom_domain: bool = False, alarm_email: str = "") -> tuple[Template, Template]:
+    context: dict[str, object] = {"aws:cdk:bundling-stacks": [], "alarmEmail": alarm_email}
     domain = {"hostedZoneId": SYNTHETIC_ZONE, "parentDomain": "cmvplatform.example"}
     app = App(context=context | domain if custom_domain else context)
     settings = EnvironmentSettings.from_context(app, DeploymentEnvironment.DEV)
@@ -110,6 +110,19 @@ def test_app_stack_with_custom_domain_serves_both_hosts_through_alias_records_an
     ]
     assert all(record["HostedZoneId"] == SYNTHETIC_ZONE for record in records)
     assert all("cmv-platform-boundary" in json.dumps(role["Properties"]["PermissionsBoundary"]) for role in roles)
+
+
+def test_app_stack_alerts_the_configured_email_on_api_server_errors_and_traces_the_bff() -> None:
+    _, app = _stacks(alarm_email="alerts@cmvplatform.example")
+
+    alarm = next(iter(app.find_resources("AWS::CloudWatch::Alarm").values()))["Properties"]
+
+    assert (alarm["AlarmName"], alarm["MetricName"], alarm["Threshold"]) == ("cmv-dev-api-5xx", "5xx", 1)
+    assert len(alarm["AlarmActions"]) == 1
+    app.has_resource_properties(
+        "AWS::SNS::Subscription", {"Protocol": "email", "Endpoint": "alerts@cmvplatform.example"}
+    )
+    app.has_resource_properties("AWS::Lambda::Function", {"TracingConfig": {"Mode": "Active"}})
 
 
 def test_environment_settings_reject_a_hosted_zone_without_parent_domain() -> None:
