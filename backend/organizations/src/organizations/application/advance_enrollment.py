@@ -58,5 +58,9 @@ class AdvanceEnrollment:
             self._enrollments.reject(enrollment, RejectionReason.TENANT_NOT_ACCEPTING)
 
     def _complete(self, enrollment: Enrollment, trace: ProcessTrace) -> None:
-        self._people.confirm(enrollment, trace)
+        try:
+            self._people.confirm(enrollment, trace)
+        except PeopleRejectedError:
+            self._enrollments.reject(enrollment, RejectionReason.PERSON_REJECTED)
+            return
         self._enrollments.complete(enrollment)

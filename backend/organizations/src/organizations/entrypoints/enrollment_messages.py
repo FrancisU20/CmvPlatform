@@ -11,12 +11,18 @@ from observability.outcome import Outcome
 from observability.structured_logger import StructuredLogger
 
 from organizations.application.advance_enrollment import AdvanceEnrollment
+from organizations.application.enrollment_stalled_error import EnrollmentStalledError
 from organizations.application.enrollment_step import EnrollmentStep
+from organizations.application.people_unavailable_error import PeopleUnavailableError
 from organizations.application.process_trace import ProcessTrace
 
 OPERATION: Final = "AdvanceEnrollment"
 RETRY_CODE: Final = "ENROLLMENT_RETRY"
 UNREADABLE_CODE: Final = "MESSAGE_UNREADABLE"
+FAILURE_CODES: Final[Mapping[type[Exception], str]] = {
+    PeopleUnavailableError: "PEOPLE_UNAVAILABLE",
+    EnrollmentStalledError: "ENROLLMENT_STALLED",
+}
 
 type QueueRecord = Mapping[str, JsonValue]
 
@@ -52,8 +58,8 @@ class EnrollmentMessages:
         self._logger.bind_request(trace.request_id, trace.traceparent)
         try:
             self._advance.execute(step, trace)
-        except Exception:
-            self._record(Outcome.FAILED, started, RETRY_CODE)
+        except Exception as error:
+            self._record(Outcome.FAILED, started, FAILURE_CODES.get(type(error), RETRY_CODE))
             return message_id
         self._record(Outcome.SUCCEEDED, started, None)
         return None

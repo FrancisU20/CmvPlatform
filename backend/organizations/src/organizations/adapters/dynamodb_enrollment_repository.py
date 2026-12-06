@@ -28,6 +28,7 @@ from organizations.application.stored_reply import StoredReply
 from organizations.domain.applicant_name import ApplicantName
 from organizations.domain.enrollment import Enrollment
 from organizations.domain.enrollment_policy import EnrollmentPolicy
+from organizations.domain.enrollment_retention import OPEN_ENROLLMENT_RETENTION_SECONDS
 from organizations.domain.enrollment_status import EnrollmentStatus
 from organizations.domain.membership_status import MembershipStatus
 from organizations.domain.public_enrollment_status import PublicEnrollmentStatus
@@ -47,6 +48,8 @@ ENROLLMENT_REQUESTED: Final = "EnrollmentRequested"
 STATUS: Final = "enrollmentStatus"
 SAME_PROCESS: Final = "processReference = :reference"
 CONTEXT_CHECKS: Final = frozenset({0, 1})
+CLOSE_ENROLLMENT: Final = f"REMOVE givenName, familyName, {EXPIRES_AT}"
+MEMBERSHIP_STATUS: Final = "membershipStatus"
 
 
 def enrollment_key(tenant_id: str, account_id: str) -> dict[str, AttributeValueTypeDef]:
@@ -152,6 +155,7 @@ class DynamoDbEnrollmentRepository:
                             STATUS: string(enrollment.status.value),
                             "givenName": string(applicant.given_name),
                             "familyName": string(applicant.family_name),
+                            EXPIRES_AT: number(start.now + OPEN_ENROLLMENT_RETENTION_SECONDS),
                         },
                         "ConditionExpression": f"attribute_not_exists(pk) OR {STATUS} = :rejected",
                         "ExpressionAttributeValues": {":rejected": string(EnrollmentStatus.REJECTED.value)},
@@ -198,10 +202,11 @@ class DynamoDbEnrollmentRepository:
                             "Item": {
                                 **membership_key(enrollment.tenant_id, enrollment.person_id),
                                 "accountId": string(enrollment.account_id),
-                                "membershipStatus": string(MembershipStatus.PENDING.value),
+                                MEMBERSHIP_STATUS: string(MembershipStatus.PENDING.value),
                                 "primarySiteId": string(enrollment.primary_site_id),
                             },
-                            "ConditionExpression": "attribute_not_exists(pk)",
+                            "ConditionExpression": f"attribute_not_exists(pk) OR {MEMBERSHIP_STATUS} = :withdrawn",
+                            "ExpressionAttributeValues": {":withdrawn": string(MembershipStatus.WITHDRAWN.value)},
                         }
                     },
                     self._transition(
@@ -224,17 +229,33 @@ class DynamoDbEnrollmentRepository:
     def complete(self, enrollment: Enrollment) -> bool:
         return self._update(
             enrollment,
-            f"SET {STATUS} = :next REMOVE givenName, familyName",
+            f"SET {STATUS} = :next {CLOSE_ENROLLMENT}",
             EnrollmentStatus.MEMBERSHIP_CREATED,
             {":next": string(EnrollmentStatus.COMPLETED.value)},
         )
 
     def reject(self, enrollment: Enrollment, reason: RejectionReason) -> bool:
-        return self._update(
+        rejection = self._transition(
             enrollment,
-            f"SET {STATUS} = :next, rejection = :reason REMOVE givenName, familyName",
+            f"SET {STATUS} = :next, rejection = :reason {CLOSE_ENROLLMENT}",
             enrollment.status,
             {":next": string(EnrollmentStatus.REJECTED.value), ":reason": string(reason.value)},
+        )
+        return self._transact([rejection, *self._withdrawal(enrollment)])
+
+    def _withdrawal(self, enrollment: Enrollment) -> tuple[TransactWriteItemTypeDef, ...]:
+        if enrollment.status is not EnrollmentStatus.MEMBERSHIP_CREATED or enrollment.person_id is None:
+            return ()
+        return (
+            {
+                "Update": {
+                    "TableName": self._table,
+                    "Key": membership_key(enrollment.tenant_id, enrollment.person_id),
+                    "UpdateExpression": f"SET {MEMBERSHIP_STATUS} = :withdrawn",
+                    "ConditionExpression": "attribute_exists(pk)",
+                    "ExpressionAttributeValues": {":withdrawn": string(MembershipStatus.WITHDRAWN.value)},
+                }
+            },
         )
 
     def _tenant_accepts(self, tenant_id: str) -> TransactWriteItemTypeDef:

@@ -1,4 +1,5 @@
 from dataclasses import replace
+from unittest.mock import ANY
 
 import pytest
 from organizations.domain.enrollment_policy import EnrollmentPolicy
@@ -41,8 +42,14 @@ def test_start_enrollment_completes_membership_and_clears_applicant_names(
     assert body(started)["enrollmentStatus"] == "InProgress"
     assert relayed == {"batchItemFailures": []}
     assert _status(organizations) == "Completed"
-    assert {"givenName", "familyName"}.isdisjoint(_enrollment_item(organizations))
+    assert {"givenName", "familyName", "expiresAt"}.isdisjoint(_enrollment_item(organizations))
     assert organizations.people.confirmed == set(organizations.people.registered.values())
+
+
+def _membership_status(organizations: OrganizationsHarness) -> object:
+    person_id = organizations.people.registered[ACCOUNT_ID]
+    key = {"pk": {"S": f"TENANT#{NORTH.tenant_id}"}, "sk": {"S": f"MEMBERSHIP#{person_id}"}}
+    return organizations.dynamodb.get_item(TableName=TABLE_NAME, Key=key)["Item"]["membershipStatus"]["S"]
 
 
 def test_start_enrollment_replays_same_key_and_rejects_reused_key_with_other_payload(
@@ -109,12 +116,35 @@ def test_advance_enrollment_people_unavailable_is_retried_until_completed(organi
 
     failed = organizations.relay_pending()
     pending = _status(organizations)
+    expiring = "expiresAt" in _enrollment_item(organizations)
     organizations.people.unavailable = False
     organizations.relay_pending()
 
-    assert len(failed["batchItemFailures"]) == 1  # type: ignore[arg-type]
+    assert failed == {"batchItemFailures": [{"itemIdentifier": ANY}]}
+    assert '"errorCode":"PEOPLE_UNAVAILABLE"' in organizations.logs.getvalue()
     assert pending == "InProgress"
+    assert expiring
     assert _status(organizations) == "Completed"
+
+
+def test_advance_enrollment_lost_person_rejects_and_withdraws_so_a_new_enrollment_completes(
+    organizations: OrganizationsHarness,
+) -> None:
+    organizations.people.confirmation_rejected = True
+    organizations.start()
+    organizations.relay_pending()
+    rejected = _enrollment_item(organizations)
+    withdrawn = _membership_status(organizations)
+    organizations.people.confirmation_rejected = False
+
+    organizations.start(key="6f1b8d0e-0000-4000-8000-000000000073")
+    organizations.relay_pending()
+
+    assert rejected["rejection"] == {"S": "PERSON_REJECTED"}
+    assert {"givenName", "familyName", "expiresAt"}.isdisjoint(rejected)
+    assert withdrawn == "Withdrawn"
+    assert _status(organizations) == "Completed"
+    assert _membership_status(organizations) == "Pending"
 
 
 def test_resolve_membership_context_does_not_widen_access_when_ids_are_tampered(

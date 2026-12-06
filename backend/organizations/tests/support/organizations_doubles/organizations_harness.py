@@ -1,9 +1,11 @@
 import io
 import json
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from messaging.invocation_endpoint import InvocationEndpoint
+from messaging.json_value import JsonValue
 from mypy_boto3_dynamodb.client import DynamoDBClient
 from observability.structured_logger import StructuredLogger
 from organizations.adapters.dynamodb_enrollment_repository import DynamoDbEnrollmentRepository
@@ -51,6 +53,7 @@ class OrganizationsHarness:
     people: FakePeopleRegistry
     endpoint: InvocationEndpoint
     messages: EnrollmentMessages
+    logs: io.StringIO
 
     def invoke(self, operation: str, payload: dict[str, object], **options: object) -> dict[str, object]:
         message = {
@@ -68,7 +71,8 @@ class OrganizationsHarness:
             "idempotency": options.get("idempotency"),
             "payload": payload,
         }
-        return dict(self.endpoint.handle(message))  # type: ignore[arg-type]
+        wire: dict[str, JsonValue] = json.loads(json.dumps(message))
+        return dict(self.endpoint.handle(wire))
 
     def start(self, key: str = "6f1b8d0e-0000-4000-8000-000000000071", **payload: object) -> dict[str, object]:
         fingerprint = str(payload.pop("fingerprint", "a" * 64))
@@ -87,8 +91,10 @@ class OrganizationsHarness:
             FilterExpression="begins_with(pk, :prefix)",
             ExpressionAttributeValues={":prefix": {"S": "OUTBOX#"}},
         )["Items"]
-        records = [{"messageId": str(uuid.uuid4()), "body": item["message"]["S"]} for item in outbox]
-        return dict(self.messages.handle(records))  # type: ignore[arg-type]
+        records: list[Mapping[str, JsonValue]] = [
+            {"messageId": str(uuid.uuid4()), "body": item["message"]["S"]} for item in outbox
+        ]
+        return dict(self.messages.handle(records))
 
     def change_tenant(self, lifecycle: TenantLifecycle, policy: EnrollmentPolicy) -> None:
         self.tenants.save(Tenant(NORTH.tenant_id, NORTH.display_name, lifecycle, policy), ())
@@ -122,7 +128,8 @@ def build_organizations_harness(dynamodb: DynamoDBClient) -> OrganizationsHarnes
         get_my_enrollment=GetMyEnrollment(enrollments),
         resolve_membership_context=ResolveMembershipContext(tenants, DynamoDbMembershipDirectory(dynamodb, TABLE_NAME)),
     )
-    logger = StructuredLogger("organizations-test", "test", io.StringIO())
+    logs = io.StringIO()
+    logger = StructuredLogger(f"organizations-test-{uuid.uuid4()}", "test", logs)
     return OrganizationsHarness(
         dynamodb=dynamodb,
         tenants=tenants,
@@ -130,4 +137,5 @@ def build_organizations_harness(dynamodb: DynamoDBClient) -> OrganizationsHarnes
         people=people,
         endpoint=InvocationEndpoint(OperationDispatcher(services).dispatch, logger),
         messages=EnrollmentMessages(AdvanceEnrollment(enrollments, people, clock), logger),
+        logs=logs,
     )
