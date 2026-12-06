@@ -44,7 +44,7 @@ class WebDistribution(Construct):
             removal_policy=RemovalPolicy.RETAIN,
         )
         api_origin = origins.HttpOrigin(
-            f"{api.api_id}.execute-api.{Stack.of(self).region}.{Stack.of(self).url_suffix}",
+            self._api_origin_host(settings, api, custom_domain),
             protocol_policy=cloudfront.OriginProtocolPolicy.HTTPS_ONLY,
         )
         api_behavior = cloudfront.BehaviorOptions(
@@ -65,6 +65,13 @@ class WebDistribution(Construct):
         )
         self._alias_records(settings, custom_domain)
 
+    def _api_origin_host(
+        self, settings: EnvironmentSettings, api: apigateway.HttpApi, custom_domain: CustomDomain | None
+    ) -> str:
+        if custom_domain is not None:
+            return settings.api_host
+        return f"{api.api_id}.execute-api.{Stack.of(self).region}.{Stack.of(self).url_suffix}"
+
     def _alias_records(self, settings: EnvironmentSettings, custom_domain: CustomDomain | None) -> None:
         if custom_domain is None:
             return
@@ -81,7 +88,9 @@ class WebDistribution(Construct):
             runtime=cloudfront.FunctionRuntime.JS_2_0,
         )
         return cloudfront.BehaviorOptions(
-            origin=origins.S3BucketOrigin.with_origin_access_control(self.bucket),
+            origin=origins.S3BucketOrigin.with_origin_access_control(
+                self.bucket, origin_access_levels=[cloudfront.AccessLevel.READ, cloudfront.AccessLevel.LIST]
+            ),
             viewer_protocol_policy=cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
             response_headers_policy=cloudfront.ResponseHeadersPolicy.SECURITY_HEADERS,
             function_associations=[

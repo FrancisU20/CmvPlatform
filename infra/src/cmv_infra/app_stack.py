@@ -18,6 +18,7 @@ class AppStack(Stack):
         CfnOutput(self, "DistributionDomain", value=web.distribution.distribution_domain_name)
         CfnOutput(self, "DistributionId", value=web.distribution.distribution_id)
         CfnOutput(self, "WebBucket", value=web.bucket.bucket_name)
-        CfnOutput(self, "ApiEndpoint", value=api.api.api_endpoint)
+        api_endpoint = f"https://{settings.api_host}" if inputs.custom_domain else api.api.api_endpoint
+        CfnOutput(self, "ApiEndpoint", value=api_endpoint)
         Tags.of(self).add("Project", "CmvPlatform")
         Tags.of(self).add("Environment", settings.environment)

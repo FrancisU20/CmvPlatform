@@ -84,6 +84,10 @@ class HttpApi(Construct):
     def map_domain(self, settings: EnvironmentSettings, custom_domain: CustomDomain | None) -> None:
         if custom_domain is None:
             return
+        cfn_api = self.api.node.default_child
+        if not isinstance(cfn_api, apigateway.CfnApi):
+            raise TypeError("the HTTP API must be a CfnApi")
+        cfn_api.disable_execute_api_endpoint = True
         domain = apigateway.DomainName(
             self, "MobileDomain", domain_name=settings.api_host, certificate=custom_domain.api_certificate
         )
