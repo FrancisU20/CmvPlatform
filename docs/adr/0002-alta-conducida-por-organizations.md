@@ -19,4 +19,6 @@ Una cuenta sin persona ni membresía tiene que poder inscribirse en una iglesia.
 - El alta es asíncrona: la app consulta su estado.
 - `ProvisionMembership` v1 queda sin llamador y se conserva como contrato obsoleto.
 - Si un tenant se suspende a mitad del alta, la persona provisional queda inerte y se borra a los 30 días.
+- Un alta abierta vence a los 30 días. Si vence después de crear la membresía, queda una membresía `Pending` de una persona que ya no existe: no da acceso porque no hay persona que la resuelva.
+- Riesgo residual: el stream de la tabla (`NEW_IMAGE`) copia el nombre y el apellido del alta durante 24 horas. El filtro del relay descarta esos registros y nadie más lee el stream.
 - Riesgo residual: un módulo comprometido podría falsificar el sobre de invocación (ver architecture.md).
