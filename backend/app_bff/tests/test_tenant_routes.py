@@ -29,6 +29,11 @@ def _json(result: HttpResult) -> dict[str, object]:
     return dict(json.loads(str(result["body"])))
 
 
+def _site_ids(body: dict[str, object]) -> list[object]:
+    sites = body["sites"]
+    return [site["siteId"] for site in sites if isinstance(site, dict)] if isinstance(sites, list) else []
+
+
 def _web_enroll(harness: BffHarness, secret: str, tenant_id: str, site_id: str, **overrides: str) -> HttpResult:
     body = {"primarySiteId": site_id, "givenName": "Persona", "familyName": "Sintética"}
     headers = {
@@ -59,7 +64,7 @@ def test_web_enrollment_creates_a_pending_membership_in_the_chosen_site(harness:
     enrollment = _web_get(harness, secret, f"/web/tenants/{NORTH}/enrollments/me")
     membership = _web_get(harness, secret, f"/web/tenants/{NORTH}/membership")
 
-    assert [site["siteId"] for site in _json(options)["sites"]] == [QUITO, IBARRA]  # type: ignore[attr-defined]
+    assert _site_ids(_json(options)) == [QUITO, IBARRA]
     assert started["statusCode"] == 202
     assert _json(enrollment)["enrollmentStatus"] == "Completed"
     assert _json(membership) == {

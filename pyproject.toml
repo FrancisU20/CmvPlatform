@@ -66,6 +66,7 @@ ignore = ["PLR2004"]
 "backend/app_bff/src/app_bff/adapters/jwks_id_token_verifier.py" = ["S105"]
 "backend/app_bff/src/app_bff/application/mobile_authenticator.py" = ["S105"]
 "backend/app_bff/src/app_bff/domain/problem_code.py" = ["S105"]
+"backend/app_bff/tests/app_bff_doubles/in_process_lambda.py" = ["N803"]
 
 [tool.mypy]
 strict = true

@@ -1,7 +1,9 @@
 import io
+import json
 from dataclasses import dataclass
 
 from messaging.invocation_endpoint import InvocationEndpoint
+from messaging.json_value import JsonValue
 from mypy_boto3_dynamodb.client import DynamoDBClient
 from observability.structured_logger import StructuredLogger
 from people.adapters.dynamodb_person_repository import DynamoDbPersonRepository
@@ -44,7 +46,8 @@ class PeopleHarness:
             "idempotency": None,
             "payload": payload,
         }
-        return dict(handler.handle(message))  # type: ignore[arg-type]
+        wire: dict[str, JsonValue] = json.loads(json.dumps(message))
+        return dict(handler.handle(wire))
 
 
 def build_people_harness(dynamodb: DynamoDBClient) -> PeopleHarness:
