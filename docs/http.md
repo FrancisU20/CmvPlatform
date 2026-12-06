@@ -47,6 +47,10 @@ El resultado idempotente se guarda en el Unit of Work del módulo y expira a las
 | 500 | Error inesperado con detalle genérico |
 | 503 | Dependencia no disponible, con `Retry-After` |
 
+Un comando que deja trabajo asíncrono responde 202; el alta en un tenant responde 202 la primera vez y 200 con el estado si la cuenta ya tiene un alta en curso o completada.
+
+Las operaciones de alta (`enrollment-options`, `enrollments` y `enrollments/me`) admiten 20 intentos por cuenta y minuto; después responden 429 `TOO_MANY_ATTEMPTS` con `Retry-After`.
+
 Invitar por cédula responde siempre 201 con la invitación `Pending`, exista o no la persona, y con límite de intentos.
 
 ## Sesión web y token móvil
@@ -62,7 +66,8 @@ Invitar por cédula responde siempre 201 con la invitación `Pending`, exista o 
 
 - Formato RFC 9457 con `application/problem+json`: `type` (`urn:cmvplatform:problem:<código en kebab-case>`, por ejemplo `urn:cmvplatform:problem:idempotency-key-reused` para `IDEMPOTENCY_KEY_REUSED`), `title`, `status`, `code`, `requestId` y `detail` opcional; un 500 nunca expone el detalle interno. La validación por campo agrega `errors` con `field`, `code` y `message`.
 - La app decide solo con `code`.
-- Cada módulo define sus errores de negocio en Python; el adaptador HTTP del BFF los traduce.
+- Cada módulo define sus errores de negocio en Python y los devuelve en `module-result.v1` con `code` y `kind`; el BFF conserva el `code` y traduce el `kind` a estado HTTP. Un módulo caído o un error inesperado del módulo responde 503 `MODULE_UNAVAILABLE` con `Retry-After: 1`.
+- Las rutas `/web/admin/*` y `/m/admin/*` responden 403 `PRIVILEGED_OPERATIONS_DISABLED` a cualquier sesión normal.
 - API Gateway HTTP genera respuestas `{"message": ...}` que no se pueden personalizar. El cliente de React Native las normaliza por estado: 401 y 403 a `GATEWAY_UNAUTHORIZED`, 404 a `GATEWAY_ROUTE_NOT_FOUND`, 413 a `GATEWAY_PAYLOAD_TOO_LARGE`, 429 a `GATEWAY_THROTTLED` y cualquier otro a `GATEWAY_UNAVAILABLE`, y toma el `requestId` de `apigw-requestid`.
 - Con dominio propio, el endpoint `execute-api` queda deshabilitado; la web llega al HTTP API por CloudFront y el dominio de la API como origen, y la app móvil por ese mismo dominio.
 

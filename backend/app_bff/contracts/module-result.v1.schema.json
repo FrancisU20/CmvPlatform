@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cmvplatform:app_bff:envelope:module-result:v1",
+  "title": "ModuleResult",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "body",
+    "outcome",
+    "problem",
+    "version"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "outcome": {
+      "enum": [
+        "Succeeded",
+        "Accepted",
+        "Failed"
+      ]
+    },
+    "body": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "problem": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "code",
+            "kind"
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z_]{2,80}$"
+            },
+            "kind": {
+              "enum": [
+                "Validation",
+                "Unauthenticated",
+                "Forbidden",
+                "NotFound",
+                "Conflict",
+                "BusinessRule",
+                "RateLimited",
+                "Unexpected",
+                "Unavailable"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "outcome": {
+            "const": "Failed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "body": {
+            "type": "null"
+          },
+          "problem": {
+            "type": "object"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "body": {
+            "type": "object"
+          },
+          "problem": {
+            "type": "null"
+          }
+        }
+      }
+    }
+  ],
+  "examples": [
+    {
+      "version": 1,
+      "outcome": "Accepted",
+      "body": {
+        "tenantId": "6f1b8d0e-0000-4000-8000-000000000001",
+        "enrollmentStatus": "InProgress",
+        "reasonCode": null
+      },
+      "problem": null
+    },
+    {
+      "version": 1,
+      "outcome": "Failed",
+      "body": null,
+      "problem": {
+        "code": "TENANT_NOT_FOUND",
+        "kind": "NotFound"
+      }
+    }
+  ]
+}

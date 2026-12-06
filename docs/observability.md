@@ -26,14 +26,20 @@ No se usan identificadores enviados por el cliente. En E1 se verifica en DEV qu�
 Solo métricas nativas de Lambda, API Gateway y SQS, dentro de la cuota gratuita de alarmas, que se verifica antes de activarlas:
 
 1. Mensajes en la DLQ del correo.
-2. Mensajes en la DLQ del relay.
-3. Mensajes en la DLQ de `households-process`.
+2. Mensajes en la DLQ del relay de cada módulo con outbox (`cmv-{ambiente}-organizations-relay-dlq` desde E2a).
+3. Mensajes en la DLQ de cada cola de procesos (`cmv-{ambiente}-organizations-process-dlq` desde E2a; `households-process` después).
 4. Antigüedad del mensaje más viejo de la cola de correo.
 5. Errores `5xx` de la API.
 6. `Errors` agregado de Lambda.
 
-Sin métricas personalizadas, dashboards ni colas creadas solo para una alarma. Las alarmas avisan por el tema SNS `cmv-{ambiente}-alarms`, con suscripción de correo tomada del contexto `alarmEmail`. La alarma de `5xx` de la API (`cmv-{ambiente}-api-5xx`, al menos un error en 5 minutos) está activa desde la etapa D; las de colas y DLQ se agregan con cada cola.
+Las alarmas de DLQ avisan con al menos un mensaje visible. Recuperación después de corregir la causa:
+
+- DLQ de procesos (`organizations-process-dlq`): recibe los mensajes que fallaron 5 veces. Se devuelven a `organizations-process` con el redrive de SQS.
+- DLQ del relay (`organizations-relay-dlq`): recibe los lotes del stream que fallaron 10 veces. Solo guarda el shard y el rango de secuencias, no el mensaje, y el stream retiene 24 horas. El evento sigue en el ítem `OUTBOX#` de la tabla durante 7 días: se reenvía su atributo `message` a `organizations-process`. El gestor ignora las altas cerradas o de otro proceso, así que reenviar de más es seguro.
+- Un alta que nadie recupera vence a los 30 días junto con los nombres, y la cuenta puede volver a inscribirse.
+
+Sin métricas personalizadas, dashboards ni colas creadas solo para una alarma. Las alarmas avisan por el tema SNS `cmv-{ambiente}-alarms`, con suscripción de correo tomada del contexto `alarmEmail`. La alarma de `5xx` de la API (`cmv-{ambiente}-api-5xx`, al menos un error en 5 minutos) está activa desde la etapa D; las de colas y DLQ se agregan con cada cola. En E2a hay tres alarmas activas.
 
 ## Trazas
 
-La Lambda del BFF tiene trazas activas de X-Ray con el muestreo por defecto, dentro del nivel gratuito. ADOT queda pendiente hasta que exista una capa para Python 3.14 en arm64; al adoptarlo se propaga `traceparent` W3C. Application Signals, Transaction Search y la exportación de métricas OpenTelemetry siguen desactivados. El recorrido BFF → Familia → outbox → SQS → Correo debe poder reconstruirse en CloudWatch solo con `requestId`.
+Las Lambdas del BFF y de los módulos tienen trazas activas de X-Ray con el muestreo por defecto, dentro del nivel gratuito. ADOT queda pendiente hasta que exista una capa para Python 3.14 en arm64; al adoptarlo se propaga `traceparent` W3C. Application Signals, Transaction Search y la exportación de métricas OpenTelemetry siguen desactivados. El recorrido BFF → Familia → outbox → SQS → Correo debe poder reconstruirse en CloudWatch solo con `requestId`.

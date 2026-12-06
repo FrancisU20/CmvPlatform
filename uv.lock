@@ -204,6 +204,12 @@ cognito-idp = [
 dynamodb = [
     { name = "mypy-boto3-dynamodb" },
 ]
+lambda = [
+    { name = "mypy-boto3-lambda" },
+]
+sqs = [
+    { name = "mypy-boto3-sqs" },
+]
 ssm = [
     { name = "mypy-boto3-ssm" },
 ]
@@ -366,6 +372,7 @@ source = { editable = "backend/app_bff" }
 dependencies = [
     { name = "aws-lambda-powertools" },
     { name = "boto3" },
+    { name = "cmv-messaging" },
     { name = "cmv-observability" },
     { name = "cryptography" },
     { name = "pyjwt", extra = ["crypto"] },
@@ -375,6 +382,7 @@ dependencies = [
 requires-dist = [
     { name = "aws-lambda-powertools", specifier = ">=3.40,<4" },
     { name = "boto3", specifier = ">=1.44,<2" },
+    { name = "cmv-messaging", editable = "backend/messaging" },
     { name = "cmv-observability", editable = "backend/observability" },
     { name = "cryptography", specifier = ">=50.0.2,<51" },
     { name = "pyjwt", extras = ["crypto"], specifier = ">=2.15.1,<3" },
@@ -414,6 +422,12 @@ requires-dist = [
 name = "cmv-messaging"
 version = "0.1.0"
 source = { editable = "backend/messaging" }
+dependencies = [
+    { name = "cmv-observability" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "cmv-observability", editable = "backend/observability" }]
 
 [[package]]
 name = "cmv-observability"
@@ -430,11 +444,39 @@ requires-dist = [{ name = "aws-lambda-powertools", specifier = ">=3.40,<4" }]
 name = "cmv-organizations"
 version = "0.1.0"
 source = { editable = "backend/organizations" }
+dependencies = [
+    { name = "aws-lambda-powertools" },
+    { name = "boto3" },
+    { name = "cmv-messaging" },
+    { name = "cmv-observability" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "aws-lambda-powertools", specifier = ">=3.40,<4" },
+    { name = "boto3", specifier = ">=1.44,<2" },
+    { name = "cmv-messaging", editable = "backend/messaging" },
+    { name = "cmv-observability", editable = "backend/observability" },
+]
 
 [[package]]
 name = "cmv-people"
 version = "0.1.0"
 source = { editable = "backend/people" }
+dependencies = [
+    { name = "aws-lambda-powertools" },
+    { name = "boto3" },
+    { name = "cmv-messaging" },
+    { name = "cmv-observability" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "aws-lambda-powertools", specifier = ">=3.40,<4" },
+    { name = "boto3", specifier = ">=1.44,<2" },
+    { name = "cmv-messaging", editable = "backend/messaging" },
+    { name = "cmv-observability", editable = "backend/observability" },
+]
 
 [[package]]
 name = "cmv-platform"
@@ -443,7 +485,7 @@ source = { virtual = "." }
 
 [package.dev-dependencies]
 dev = [
-    { name = "boto3-stubs", extra = ["cognito-idp", "dynamodb", "ssm"] },
+    { name = "boto3-stubs", extra = ["cognito-idp", "dynamodb", "lambda", "sqs", "ssm"] },
     { name = "import-linter" },
     { name = "jsonschema" },
     { name = "moto", extra = ["cognitoidp", "dynamodb", "ssm"] },
@@ -460,7 +502,7 @@ dev = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "boto3-stubs", extras = ["dynamodb", "ssm", "cognito-idp"], specifier = ">=1.44,<2" },
+    { name = "boto3-stubs", extras = ["dynamodb", "ssm", "cognito-idp", "lambda", "sqs"], specifier = ">=1.44,<2" },
     { name = "import-linter", specifier = ">=2.16,<3" },
     { name = "jsonschema", specifier = ">=4.26,<5" },
     { name = "moto", extras = ["dynamodb", "ssm", "cognitoidp"], specifier = ">=5.2.5,<6" },
@@ -931,6 +973,24 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/f4/51/6bc879b0859f46d3beffd98e0e98946a305e00b59980a9f844aec592f88e/mypy_boto3_dynamodb-1.44.0.tar.gz", hash = "sha256:3fd6198fa9eb698919c1cb666b3a9f314d2b6f2258c3921a84a2bef3d47f2dd9", size = 52899, upload-time = "2026-11-10T21:52:03.894Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/c3/f9/a139e76e4d5acbceaf9294c40a2f1d39fefc1a8f1a83e0ac5d11a97b7b95/mypy_boto3_dynamodb-1.44.0-py3-none-any.whl", hash = "sha256:a9b2052552e9c9c0c0a1db7306628552d6f289e8772bb4d324e522d19255c4c9", size = 63500, upload-time = "2026-11-10T21:52:00.192Z" },
+]
+
+[[package]]
+name = "mypy-boto3-lambda"
+version = "1.44.3"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/50/e2/c6c5cd918baa821b0e39111d5ee93aec9f83149f84a5806faa2fd31340a3/mypy_boto3_lambda-1.44.3.tar.gz", hash = "sha256:1d293e130d0ffd51315bb60e7b47dac649fdebf29748ef97fe034b3229b5a9d1", size = 53687, upload-time = "2026-11-13T21:35:49.314Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/bf/99/6c8daf606a8540fafffa0edfaec21848ed70c54209acd04737f0f1e55b15/mypy_boto3_lambda-1.44.3-py3-none-any.whl", hash = "sha256:1990168850979d13f8c6e0a3924aac3ef4ca81f257bb94fc55e62756337ee40d", size = 62124, upload-time = "2026-11-13T21:35:47.084Z" },
+]
+
+[[package]]
+name = "mypy-boto3-sqs"
+version = "1.44.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/c1/ab/b4980ce6108fdc8f3a1ba5c870eddbcb250ba325aa06a42cc32a6aefeebf/mypy_boto3_sqs-1.44.0.tar.gz", hash = "sha256:8225fff746c9e69e5067d3aa9f1918b6ade07e5da9eac5f77f3f8f38fb5bb969", size = 23605, upload-time = "2026-11-10T21:58:34.485Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/82/79/6d97bfb301a231739068fe6fcf09f0d58205f43bda5792b45479a7e56a0f/mypy_boto3_sqs-1.44.0-py3-none-any.whl", hash = "sha256:a25966f8db3018b367fdb4f27a39b2abe674276f3272795959e50a15056e12f7", size = 33764, upload-time = "2026-11-10T21:58:32.247Z" },
 ]
 
 [[package]]

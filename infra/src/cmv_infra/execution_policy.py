@@ -48,6 +48,14 @@ ALARM_ACTIONS: Final = (
     "cloudwatch:UntagResource",
     "cloudwatch:ListTagsForResource",
 )
+EVENT_SOURCE_MAPPING_ACTIONS: Final = (
+    "lambda:GetEventSourceMapping",
+    "lambda:UpdateEventSourceMapping",
+    "lambda:DeleteEventSourceMapping",
+    "lambda:TagResource",
+    "lambda:UntagResource",
+    "lambda:ListTags",
+)
 ACCOUNT_READ_ACTIONS: Final = (
     "dynamodb:DescribeLimits",
     "dynamodb:DescribeEndpoints",
@@ -91,6 +99,16 @@ def _named_resource_statements(scope: AccessScope) -> list[iam.PolicyStatement]:
     return [
         iam.PolicyStatement(actions=["dynamodb:*"], resources=[scope.arn("dynamodb", "table", pattern)]),
         iam.PolicyStatement(actions=["lambda:*"], resources=[scope.arn("lambda", "function", pattern, colon=True)]),
+        iam.PolicyStatement(
+            actions=["lambda:CreateEventSourceMapping"],
+            resources=["*"],
+            conditions={"ArnLike": {"lambda:FunctionArn": scope.arn("lambda", "function", pattern, colon=True)}},
+        ),
+        iam.PolicyStatement(
+            actions=list(EVENT_SOURCE_MAPPING_ACTIONS),
+            resources=[scope.arn("lambda", "event-source-mapping", "*", colon=True)],
+        ),
+        iam.PolicyStatement(actions=["lambda:ListEventSourceMappings"], resources=["*"]),
         iam.PolicyStatement(actions=["sqs:*"], resources=[scope.stack.format_arn(service="sqs", resource=pattern)]),
         iam.PolicyStatement(actions=["sns:*"], resources=[scope.stack.format_arn(service="sns", resource=pattern)]),
         iam.PolicyStatement(

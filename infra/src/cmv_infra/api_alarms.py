@@ -16,17 +16,18 @@ SERVER_ERROR_THRESHOLD: Final = 1
 
 
 class ApiAlarms(Construct):
-    def __init__(
-        self, scope: Construct, construct_id: str, settings: EnvironmentSettings, api: apigateway.HttpApi
-    ) -> None:
+    def __init__(self, scope: Construct, construct_id: str, settings: EnvironmentSettings) -> None:
         super().__init__(scope, construct_id)
+        self._settings = settings
         self.topic = sns.Topic(self, "Topic", topic_name=resource_name(settings.environment, "alarms"))
         if settings.alarm_email:
             self.topic.add_subscription(subscriptions.EmailSubscription(settings.alarm_email))
+
+    def watch_server_errors(self, api: apigateway.HttpApi) -> None:
         server_errors = cloudwatch.Alarm(
             self,
             "ServerErrors",
-            alarm_name=resource_name(settings.environment, "api-5xx"),
+            alarm_name=resource_name(self._settings.environment, "api-5xx"),
             metric=api.metric_server_error(period=SERVER_ERROR_PERIOD, statistic=cloudwatch.Stats.SUM),
             threshold=SERVER_ERROR_THRESHOLD,
             evaluation_periods=1,

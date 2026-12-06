@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cmvplatform:organizations:event:enrollment-requested:v1",
+  "title": "EnrollmentRequested",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "accountId",
+    "processReference",
+    "tenantId"
+  ],
+  "properties": {
+    "tenantId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "accountId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "processReference": {
+      "type": "string",
+      "format": "uuid"
+    }
+  },
+  "examples": [
+    {
+      "tenantId": "6f1b8d0e-0000-4000-8000-000000000001",
+      "accountId": "6f1b8d0e-0000-4000-8000-000000000031",
+      "processReference": "6f1b8d0e-0000-4000-8000-000000000061"
+    }
+  ]
+}

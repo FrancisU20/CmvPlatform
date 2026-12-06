@@ -22,3 +22,7 @@ def identity_unavailable() -> BffError:
 
 def refresh_in_progress() -> BffError:
     return BffError(ProblemCode.SESSION_REFRESH_IN_PROGRESS, ErrorKind.UNAVAILABLE, REFRESH_RETRY_AFTER_SECONDS)
+
+
+def privileged_operations_disabled() -> BffError:
+    return BffError(ProblemCode.PRIVILEGED_OPERATIONS_DISABLED, ErrorKind.FORBIDDEN)
