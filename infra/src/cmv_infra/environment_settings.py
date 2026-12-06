@@ -9,6 +9,7 @@ HOSTED_ZONE_CONTEXT = "hostedZoneId"
 COGNITO_DOMAIN_CONTEXT = "cognitoDomainPrefix"
 PARENT_DOMAIN_CONTEXT = "parentDomain"
 GITHUB_REPOSITORY_CONTEXT = "githubRepository"
+ALARM_EMAIL_CONTEXT = "alarmEmail"
 PLACEHOLDER_PARENT_DOMAIN = "cmvplatform.example"
 MOBILE_CALLBACK_URL = "cmvplatform://auth/callback"
 MOBILE_LOGOUT_URL = "cmvplatform://"
@@ -27,6 +28,7 @@ class EnvironmentSettings:
     cognito_domain_prefix: str
     hosted_zone_id: str | None
     github_repository: str | None
+    alarm_email: str | None = None
 
     @property
     def app_origin(self) -> str:
@@ -50,4 +52,5 @@ class EnvironmentSettings:
             cognito_domain_prefix=context(COGNITO_DOMAIN_CONTEXT) or resource_name(environment, "platform"),
             hosted_zone_id=context(HOSTED_ZONE_CONTEXT),
             github_repository=context(GITHUB_REPOSITORY_CONTEXT),
+            alarm_email=context(ALARM_EMAIL_CONTEXT) or None,
         )

@@ -62,6 +62,8 @@ def test_execution_policy_bounds_new_roles_and_limits_dns_to_platform_records() 
     assert f"hostedzone/{SYNTHETIC_ZONE}" in execution
     assert '"Effect": "Deny"' in execution
     assert "AdministratorAccess" not in execution
+    assert ":alarm:cmv-dev-*" in execution
+    assert '"sns:*"' in execution
 
 
 def test_bootstrap_boundary_limits_cloudformation_to_platform_stacks() -> None:
