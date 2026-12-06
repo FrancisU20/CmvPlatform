@@ -66,8 +66,15 @@ def test_app_stack_dev_protects_mobile_routes_and_keeps_access_logs_free_of_inte
     assert routes["ANY /m/{proxy+}"]["AuthorizationType"] == "JWT"
     assert routes["ANY /auth/{proxy+}"].get("AuthorizationType", "NONE") == "NONE"
     app.has_resource_properties(
-        "AWS::Lambda::Function", {"Runtime": "python3.14", "Architectures": ["arm64"], "Environment": Match.any_value()}
+        "AWS::Lambda::Function",
+        {
+            "Runtime": "python3.14",
+            "Architectures": ["arm64"],
+            "Environment": Match.any_value(),
+            "TracingConfig": {"Mode": "Active"},
+        },
     )
+    app.resource_count_is("AWS::SNS::Subscription", 0)
     app.has_resource_properties(
         "AWS::CloudFront::Distribution",
         {
@@ -112,17 +119,28 @@ def test_app_stack_with_custom_domain_serves_both_hosts_through_alias_records_an
     assert all("cmv-platform-boundary" in json.dumps(role["Properties"]["PermissionsBoundary"]) for role in roles)
 
 
-def test_app_stack_alerts_the_configured_email_on_api_server_errors_and_traces_the_bff() -> None:
+def test_app_stack_alerts_the_configured_email_on_api_server_errors() -> None:
     _, app = _stacks(alarm_email="alerts@cmvplatform.example")
 
-    alarm = next(iter(app.find_resources("AWS::CloudWatch::Alarm").values()))["Properties"]
+    topic_id = next(iter(app.find_resources("AWS::SNS::Topic", {"Properties": {"TopicName": "cmv-dev-alarms"}})))
 
-    assert (alarm["AlarmName"], alarm["MetricName"], alarm["Threshold"]) == ("cmv-dev-api-5xx", "5xx", 1)
-    assert len(alarm["AlarmActions"]) == 1
     app.has_resource_properties(
-        "AWS::SNS::Subscription", {"Protocol": "email", "Endpoint": "alerts@cmvplatform.example"}
+        "AWS::CloudWatch::Alarm",
+        {
+            "AlarmName": "cmv-dev-api-5xx",
+            "MetricName": "5xx",
+            "Statistic": "Sum",
+            "Period": 300,
+            "Threshold": 1,
+            "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+            "TreatMissingData": "notBreaching",
+            "AlarmActions": [{"Ref": topic_id}],
+        },
     )
-    app.has_resource_properties("AWS::Lambda::Function", {"TracingConfig": {"Mode": "Active"}})
+    app.has_resource_properties(
+        "AWS::SNS::Subscription",
+        {"Protocol": "email", "Endpoint": "alerts@cmvplatform.example", "TopicArn": {"Ref": topic_id}},
+    )
 
 
 def test_environment_settings_reject_a_hosted_zone_without_parent_domain() -> None:

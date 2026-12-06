@@ -54,9 +54,9 @@ jobs:
           uv sync --all-packages --locked
           npm ci
 
-      - name: Require domain configuration and known stacks
+      - name: Require domain and alarm configuration and known stacks
         run: |
-          test -n "$PARENT_DOMAIN" && test -n "$HOSTED_ZONE_ID"
+          test -n "$PARENT_DOMAIN" && test -n "$HOSTED_ZONE_ID" && test -n "$ALARM_EMAIL"
           printf '%s' "$STACKS" | grep -Eqx 'cmv-dev-(data|identity|app)( cmv-dev-(data|identity|app))*'
 
       - name: Synth and verify Lambda bundles
