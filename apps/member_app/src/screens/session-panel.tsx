@@ -15,7 +15,7 @@ function statusText(status: SessionStatus): string {
     case "signedIn":
       return `Sesión activa hasta ${new Date(status.expiresAt).toLocaleString()}`;
     case "signedOut":
-      return "No has iniciado sesión";
+      return status.loginFailed === true ? "No se pudo iniciar sesión. Inténtalo de nuevo." : "No has iniciado sesión";
   }
 }
 

@@ -7,20 +7,24 @@ import type { RawResponse } from "./raw-response.ts";
 
 const PROBLEM_MEDIA_TYPE = "application/problem+json";
 const UNKNOWN_REQUEST_ID = "unknown";
-const UNAUTHORIZED_STATUSES: readonly number[] = [401, 403];
-const THROTTLED_STATUS = 429;
+const GATEWAY_CODES_BY_STATUS: ReadonlyMap<number, GatewayProblemCode> = new Map([
+  [401, GatewayProblemCode.UNAUTHORIZED],
+  [403, GatewayProblemCode.UNAUTHORIZED],
+  [404, GatewayProblemCode.ROUTE_NOT_FOUND],
+  [413, GatewayProblemCode.PAYLOAD_TOO_LARGE],
+  [429, GatewayProblemCode.THROTTLED],
+]);
 
 const GATEWAY_TITLES: Readonly<Record<GatewayProblemCode, string>> = {
   [GatewayProblemCode.UNAUTHORIZED]: "Sesión no válida",
+  [GatewayProblemCode.ROUTE_NOT_FOUND]: "Recurso no encontrado",
+  [GatewayProblemCode.PAYLOAD_TOO_LARGE]: "Solicitud demasiado grande",
   [GatewayProblemCode.THROTTLED]: "Demasiadas solicitudes",
   [GatewayProblemCode.UNAVAILABLE]: "Servicio no disponible",
 };
 
 function gatewayCode(status: number): GatewayProblemCode {
-  if (UNAUTHORIZED_STATUSES.includes(status)) {
-    return GatewayProblemCode.UNAUTHORIZED;
-  }
-  return status === THROTTLED_STATUS ? GatewayProblemCode.THROTTLED : GatewayProblemCode.UNAVAILABLE;
+  return GATEWAY_CODES_BY_STATUS.get(status) ?? GatewayProblemCode.UNAVAILABLE;
 }
 
 function isProblemResponse(response: RawResponse): boolean {
