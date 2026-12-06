@@ -85,13 +85,14 @@ mypy_path = [
     "$MYPY_CONFIG_FILE_DIR/infra/src",
     "$MYPY_CONFIG_FILE_DIR/tools/src",
     "$MYPY_CONFIG_FILE_DIR/backend/app_bff/tests",
+    "$MYPY_CONFIG_FILE_DIR/backend/people/tests/support",
 ]
 
 [tool.pytest.ini_options]
 addopts = "--import-mode=importlib --strict-markers"
 testpaths = ["backend", "infra", "tools"]
 norecursedirs = ["cdk.out", "node_modules", ".venv"]
-pythonpath = ["backend/app_bff/tests"]
+pythonpath = ["backend/app_bff/tests", "backend/people/tests/support"]
 
 [tool.importlinter]
 root_packages = [

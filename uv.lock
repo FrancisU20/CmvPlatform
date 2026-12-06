@@ -435,6 +435,20 @@ source = { editable = "backend/organizations" }
 name = "cmv-people"
 version = "0.1.0"
 source = { editable = "backend/people" }
+dependencies = [
+    { name = "aws-lambda-powertools" },
+    { name = "boto3" },
+    { name = "cmv-messaging" },
+    { name = "cmv-observability" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "aws-lambda-powertools", specifier = ">=3.40,<4" },
+    { name = "boto3", specifier = ">=1.44,<2" },
+    { name = "cmv-messaging", editable = "backend/messaging" },
+    { name = "cmv-observability", editable = "backend/observability" },
+]
 
 [[package]]
 name = "cmv-platform"

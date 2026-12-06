@@ -2,7 +2,12 @@
 name = "cmv-people"
 version = "0.1.0"
 requires-python = ">=3.14,<3.15"
-dependencies = []
+dependencies = [
+    "cmv-observability",
+    "cmv-messaging",
+    "aws-lambda-powertools>=3.40,<4",
+    "boto3>=1.44,<2",
+]
 
 [build-system]
 requires = ["uv_build>=0.13.8,<0.14"]
