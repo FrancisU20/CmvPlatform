@@ -1,0 +1,7 @@
+GET /auth/callback API path removed without deprecation
+GET /auth/login API path removed without deprecation
+POST /auth/logout API path removed without deprecation
+POST /web/auth/register added the pattern `^(?! )(?=[\s\S]*[A-Z])(?=[\s\S]*[0-9])[\s\S]*[^ ]$` to the request property `password`
+POST /web/auth/reset-password added the pattern `^(?! )(?=[\s\S]*[A-Z])(?=[\s\S]*[0-9])[\s\S]*[^ ]$` to the request property `password`
+POST /m/auth/register added the pattern `^(?! )(?=[\s\S]*[A-Z])(?=[\s\S]*[0-9])[\s\S]*[^ ]$` to the request property `password`
+POST /m/auth/reset-password added the pattern `^(?! )(?=[\s\S]*[A-Z])(?=[\s\S]*[0-9])[\s\S]*[^ ]$` to the request property `password`

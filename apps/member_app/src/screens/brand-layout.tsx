@@ -9,7 +9,7 @@ export function BrandLayout({ title, children }: { title: string; children?: Rea
     <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
       <View style={styles.content}>
         <Image accessible accessibilityLabel="Casa Más Vida · Iglesia Cristiana"
-          source={brandLogo} resizeMode="cover" style={styles.brand} />
+          source={brandLogo} resizeMode="contain" style={styles.brand} />
         <Text accessibilityRole="header" style={styles.title}>{title}</Text>
         {children}
       </View>

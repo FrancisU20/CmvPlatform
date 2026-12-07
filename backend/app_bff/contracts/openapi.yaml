@@ -849,10 +849,7 @@ components:
           format: email
           maxLength: 254
         password:
-          type: string
-          format: password
-          minLength: 12
-          maxLength: 256
+          $ref: "#/components/schemas/NewPassword"
         ageConfirmed:
           const: true
           description: Confirma que la persona tiene 13 años o más
@@ -881,10 +878,14 @@ components:
           type: string
           pattern: "^[0-9]{6}$"
         password:
-          type: string
-          format: password
-          minLength: 12
-          maxLength: 256
+          $ref: "#/components/schemas/NewPassword"
+    NewPassword:
+      type: string
+      format: password
+      minLength: 12
+      maxLength: 256
+      pattern: '^(?! )(?=[\s\S]*[A-Z])(?=[\s\S]*[0-9])[\s\S]*[^ ]$'
+      description: Requiere al menos una mayúscula A–Z y un dígito 0–9. Admite espacios entre caracteres.
     MobileRefresh:
       type: object
       additionalProperties: false
