@@ -81,7 +81,8 @@ jobs:
             mkdir -p "$RUNNER_TEMP/openapi"
             git show "origin/$BASE_REF:$OPENAPI_PATH" > "$RUNNER_TEMP/openapi/base.yaml"
             cp "$OPENAPI_PATH" "$RUNNER_TEMP/openapi/head.yaml"
-            docker run --rm -v "$RUNNER_TEMP/openapi:/specs:ro" "$OASDIFF_IMAGE" breaking /specs/base.yaml /specs/head.yaml --fail-on ERR
+            cp backend/app_bff/contracts/oasdiff-approved-removals.txt "$RUNNER_TEMP/openapi/approved-removals.txt"
+            docker run --rm -v "$RUNNER_TEMP/openapi:/specs:ro" "$OASDIFF_IMAGE" breaking /specs/base.yaml /specs/head.yaml --err-ignore /specs/approved-removals.txt --fail-on ERR
           else
             echo "The target branch has no OpenAPI contract yet."
           fi

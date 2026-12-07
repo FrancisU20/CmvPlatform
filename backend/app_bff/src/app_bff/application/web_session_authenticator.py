@@ -2,7 +2,7 @@ from app_bff.application.bff_errors import identity_unavailable, refresh_in_prog
 from app_bff.application.identity_rejected import IdentityRejectedError
 from app_bff.application.identity_unavailable import IdentityUnavailableError
 from app_bff.application.ports.clock import Clock
-from app_bff.application.ports.identity_provider import IdentityProvider
+from app_bff.application.ports.member_identity import MemberIdentity
 from app_bff.application.ports.revocation_repository import RevocationRepository
 from app_bff.application.ports.session_repository import SessionRepository
 from app_bff.application.ports.value_sealer import ValueSealer
@@ -19,7 +19,7 @@ class WebSessionAuthenticator:
         self,
         sessions: SessionRepository,
         revocations: RevocationRepository,
-        identity: IdentityProvider,
+        identity: MemberIdentity,
         sealer: ValueSealer,
         clock: Clock,
     ) -> None:
@@ -54,7 +54,7 @@ class WebSessionAuthenticator:
         if not self._sessions.acquire_refresh_lease(session, lease_until, now):
             return self._current_or_retry(session, now)
         try:
-            renewed = self._identity.refresh(self.tokens(session))
+            renewed = self._identity.refresh(self.tokens(session).refresh_token)
         except IdentityRejectedError as error:
             self._sessions.delete(session.session_hash)
             raise session_required() from error

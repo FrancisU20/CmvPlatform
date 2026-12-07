@@ -7,7 +7,7 @@ El contrato fuente es `backend/app_bff/contracts/openapi.yaml` en OpenAPI 3.1.
 - JSON en `camelCase`, fechas `YYYY-MM-DD` y timestamps UTC ISO 8601 con `Z`.
 - El BFF valida body, path, query y headers en el límite HTTP.
 - El recurso se devuelve directamente. Las listas paginadas usan `{ "items": [...], "nextCursor": "..." }`.
-- Los redirects del flujo OAuth se conservan como 302.
+- Los flujos de identidad propios consumen JSON y devuelven Problem Details.
 
 ## Idempotencia
 
@@ -58,9 +58,11 @@ Invitar por cédula responde siempre 201 con la invitación `Pending`, exista o 
 - La cookie `__Host-cmv_session` es opaca (256 bits), con `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/` y sin `Domain`. La tabla guarda solo su SHA-256.
 - Los tokens de Cognito se guardan cifrados con AES-GCM en la tabla del BFF y nunca salen del servidor.
 - Las peticiones web que modifican datos exigen `Origin` igual al de la app y `X-CSRF-Token`, que entrega `GET /web/session`.
-- `GET /auth/callback` que falla (cancelación o error de Cognito, `state` inválido, cookie binder ausente o intercambio rechazado) no crea sesión y redirige a la app con `?loginError=<code>`; la app muestra el aviso y limpia la URL.
-- `POST /auth/logout` con `Accept: application/json` responde 200 con `logoutUrl` de Managed Login; la app navega a esa URL para cerrar también la sesión de Cognito en el navegador.
-- Cerrar sesión en todos los dispositivos guarda `revokedBefore` por cuenta. El BFF rechaza con 401 la sesión web creada antes y el token móvil emitido antes, aunque el authorizer todavía lo acepte.
+- Antes de enviar credenciales, la app web solicita `GET /web/auth/bootstrap`. El BFF autentica el origen CloudFront, emite un token CSRF y una cookie temporal `__Host-cmv_identity`. Las mutaciones `POST /web/auth/*` requieren ambos y un `Origin` exacto.
+- En móvil, la app llama a las rutas específicas `POST /m/auth/*`. `/m/auth/login` y `/m/auth/refresh` devuelven un JWT de acceso con alcance `cmv-api/mobile` y una credencial opaca de renovación. Ambos se guardan en SecureStore. Las demás rutas móviles requieren el JWT.
+- Registro, reenvío y solicitud de recuperación devuelven 204 con resultado neutro. El BFF aplica contadores HMAC por correo canónico y dirección de origen antes de llamar a Cognito. Las credenciales, códigos y tokens quedan fuera de logs, trazas y errores. La confirmación automática se limita al dominio sintético en DEV.
+- `POST /web/session/logout` expira la cookie web. `POST /m/auth/logout` revoca la familia de la sesión móvil. Los endpoints de E1 `/auth/login`, `/auth/callback` y `/auth/logout` se retiran en DEV y el usuario vuelve a iniciar sesión.
+- Cerrar sesión en todos los dispositivos guarda `revokedBefore` por cuenta. El BFF rechaza con 401 la sesión web creada antes y el token móvil emitido antes, aunque el autorizador todavía lo acepte. El BFF usa el instante de autenticación original para que renovar un token no reactive la sesión.
 
 ## Errores
 

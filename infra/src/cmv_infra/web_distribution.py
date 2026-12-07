@@ -12,8 +12,9 @@ from constructs import Construct
 from cmv_infra.custom_domain import CustomDomain
 from cmv_infra.environment_settings import EnvironmentSettings
 from cmv_infra.resource_name import resource_name
+from cmv_infra.web_distribution_inputs import WebDistributionInputs
 
-API_PATHS: Final = ("/auth/*", "/web/*")
+WEB_API_PATH: Final = "/web/*"
 SPA_REWRITE: Final = """
 function handler(event) {
   var request = event.request;
@@ -26,15 +27,10 @@ function handler(event) {
 
 
 class WebDistribution(Construct):
-    def __init__(
-        self,
-        scope: Construct,
-        construct_id: str,
-        settings: EnvironmentSettings,
-        api: apigateway.HttpApi,
-        custom_domain: CustomDomain | None,
-    ) -> None:
+    def __init__(self, scope: Construct, construct_id: str, inputs: WebDistributionInputs) -> None:
         super().__init__(scope, construct_id)
+        settings = inputs.settings
+        custom_domain = inputs.custom_domain
         self.bucket = s3.Bucket(
             self,
             "WebBucket",
@@ -44,14 +40,29 @@ class WebDistribution(Construct):
             removal_policy=RemovalPolicy.RETAIN,
         )
         api_origin = origins.HttpOrigin(
-            self._api_origin_host(settings, api, custom_domain),
+            self._api_origin_host(settings, inputs.api, custom_domain),
             protocol_policy=cloudfront.OriginProtocolPolicy.HTTPS_ONLY,
+            custom_headers={"X-Cmv-Auth-Origin": inputs.edge_origin_proof},
         )
         api_behavior = cloudfront.BehaviorOptions(
             origin=api_origin,
             allowed_methods=cloudfront.AllowedMethods.ALLOW_ALL,
             cache_policy=cloudfront.CachePolicy.CACHING_DISABLED,
-            origin_request_policy=cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+            origin_request_policy=cloudfront.OriginRequestPolicy(
+                self,
+                "WebApiRequests",
+                header_behavior=cloudfront.OriginRequestHeaderBehavior.allow_list(
+                    "Accept",
+                    "Content-Type",
+                    "Origin",
+                    "X-CSRF-Token",
+                    "Idempotency-Key",
+                    "Traceparent",
+                    "CloudFront-Viewer-Address",
+                ),
+                cookie_behavior=cloudfront.OriginRequestCookieBehavior.all(),
+                query_string_behavior=cloudfront.OriginRequestQueryStringBehavior.all(),
+            ),
             viewer_protocol_policy=cloudfront.ViewerProtocolPolicy.HTTPS_ONLY,
         )
         self.distribution = cloudfront.Distribution(
@@ -59,7 +70,7 @@ class WebDistribution(Construct):
             "Distribution",
             default_root_object="index.html",
             default_behavior=self._web_behavior(settings),
-            additional_behaviors=dict.fromkeys(API_PATHS, api_behavior),
+            additional_behaviors={WEB_API_PATH: api_behavior},
             domain_names=[settings.app_host] if custom_domain else None,
             certificate=custom_domain.app_certificate if custom_domain else None,
         )

@@ -26,7 +26,7 @@ def _token(**overrides: object) -> str:
         "iat": now,
         "exp": now + 300,
         "token_use": "id",
-        "nonce": "expected-nonce",
+        "auth_time": now,
     }
     return jwt.encode({**claims, **overrides}, PRIVATE_KEY, algorithm="RS256")
 
@@ -34,14 +34,14 @@ def _token(**overrides: object) -> str:
 def test_verifier_valid_id_token_returns_subject() -> None:
     verifier = JwksIdTokenVerifier(_StaticKeys(), ISSUER, AUDIENCE)
 
-    assert verifier.account_id(_token(), "expected-nonce") == "6f1b8d0e-0000-4000-8000-000000000031"
+    assert verifier.claims(_token()).account_id == "6f1b8d0e-0000-4000-8000-000000000031"
 
 
 @pytest.mark.parametrize(
-    "overrides", [{"nonce": "other-nonce"}, {"aud": "other-client"}, {"token_use": "access"}, {"iss": "https://x"}]
+    "overrides", [{"auth_time": 0}, {"aud": "other-client"}, {"token_use": "access"}, {"iss": "https://x"}]
 )
 def test_verifier_tampered_claim_rejects(overrides: dict[str, object]) -> None:
     verifier = JwksIdTokenVerifier(_StaticKeys(), ISSUER, AUDIENCE)
 
     with pytest.raises(IdentityRejectedError):
-        verifier.account_id(_token(**overrides), "expected-nonce")
+        verifier.claims(_token(**overrides))

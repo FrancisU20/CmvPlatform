@@ -2,10 +2,7 @@ from typing import Final
 
 from aws_lambda_powertools.shared.cookies import Cookie, SameSite
 
-from app_bff.domain.session_policy import LOGIN_TRANSACTION_SECONDS
-
 SESSION_COOKIE: Final = "__Host-cmv_session"
-LOGIN_BINDER_COOKIE: Final = "__Host-cmv_login"
 ROOT_PATH: Final = "/"
 
 
@@ -23,10 +20,6 @@ def host_cookie(name: str, value: str, max_age: int) -> Cookie:
 
 def session_cookie(secret: str, max_age: int) -> Cookie:
     return host_cookie(SESSION_COOKIE, secret, max_age)
-
-
-def login_binder_cookie(binder: str) -> Cookie:
-    return host_cookie(LOGIN_BINDER_COOKIE, binder, LOGIN_TRANSACTION_SECONDS)
 
 
 def expired_cookie(name: str) -> Cookie:

@@ -1,7 +1,8 @@
 import json
 
 import pytest
-from app_bff_doubles.bff_harness import ACCOUNT_ID, APP_ORIGIN, MOBILE_CLIENT_ID, BffHarness
+from app_bff.domain.session_policy import REFRESH_TOKEN_MAX_LIFETIME_SECONDS
+from app_bff_doubles.bff_harness import ACCOUNT_ID, APP_ORIGIN, EDGE_HEADERS, MOBILE_CLIENT_ID, BffHarness, set_cookies
 
 
 def _claims(issued_at: int, **overrides: str) -> dict[str, str]:
@@ -10,6 +11,9 @@ def _claims(issued_at: int, **overrides: str) -> dict[str, str]:
         "client_id": MOBILE_CLIENT_ID,
         "token_use": "access",
         "iat": str(issued_at),
+        "auth_time": str(issued_at),
+        "origin_jti": "synthetic-family",
+        "scope": "cmv-api/mobile",
         "exp": str(issued_at + 600),
     }
     return {**claims, **overrides}
@@ -51,3 +55,32 @@ def test_mobile_session_token_from_other_client_or_use_rejects(harness: BffHarne
 
     assert rejected["statusCode"] == 401
     assert json.loads(str(rejected["body"]))["code"] == "TOKEN_REJECTED"
+
+
+def test_mobile_session_token_after_family_lifetime_rejects_even_when_jwt_is_current(harness: BffHarness) -> None:
+    authenticated = harness.clock.now()
+    harness.clock.current += REFRESH_TOKEN_MAX_LIFETIME_SECONDS
+    renewed = _claims(harness.clock.now(), auth_time=str(authenticated))
+
+    rejected = harness.call("GET", "/m/session", claims=renewed)
+
+    assert rejected["statusCode"] == 401
+
+
+def test_web_login_authenticated_before_global_revocation_cannot_open_session(harness: BffHarness) -> None:
+    original_authentication = harness.clock.now()
+    harness.call("POST", "/m/session/revoke-all", claims=_claims(original_authentication))
+    harness.clock.current += 2
+    harness.verifier.authenticated_at = original_authentication
+    binder, csrf = harness.identity_challenge()
+
+    rejected = harness.call(
+        "POST",
+        "/web/auth/login",
+        cookies=[f"__Host-cmv_identity={binder}"],
+        headers=EDGE_HEADERS | {"origin": APP_ORIGIN, "x-csrf-token": csrf, "content-type": "application/json"},
+        body=json.dumps({"email": "demo@cmvplatform.example", "password": "synthetic-credential"}),
+    )
+
+    assert rejected["statusCode"] == 401
+    assert not any(value.startswith("__Host-cmv_session=") for value in set_cookies(rejected))

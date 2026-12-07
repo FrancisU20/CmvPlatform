@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { withLoginError } from "../src/auth/login-error.ts";
+import { identityErrorMessage } from "../src/auth/login-error.ts";
 
-void test("withLoginError_signedOutAfterRejectedCallback_reportsLoginFailure", () => {
-  const status = withLoginError({ kind: "signedOut", problemCode: "SESSION_REQUIRED" }, "?loginError=LOGIN_REJECTED");
-
-  assert.deepEqual(status, { kind: "signedOut", problemCode: "LOGIN_REJECTED", loginFailed: true });
+void test("identityErrorMessage_rejectedCredentials_usesNeutralMessage", () => {
+  assert.equal(identityErrorMessage("LOGIN_REJECTED"),
+    "No se pudo completar la solicitud. Revisa los datos e inténtalo de nuevo.");
 });

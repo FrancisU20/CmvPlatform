@@ -4,7 +4,7 @@ import pytest
 from app_bff.domain.bff_error import BffError
 from app_bff.domain.error_kind import ErrorKind
 from app_bff.entrypoints.problem_response import problem_response
-from app_bff_doubles.bff_harness import BffHarness
+from app_bff_doubles.bff_harness import APP_ORIGIN, EDGE_HEADERS, BffHarness
 
 
 @pytest.mark.parametrize(
@@ -55,17 +55,43 @@ def test_http_app_failures_return_problem_details_and_log_error_code(
     assert (logged["errorCode"], logged["operation"]) == (code, operation)
 
 
-def _broken_provider(state: str, nonce: str, code_challenge: str) -> str:
-    raise RuntimeError(f"synthetic internal detail {state}{nonce}{code_challenge}")
+def _broken_provider(email: str, password: str) -> str:
+    raise RuntimeError(f"synthetic internal detail {email}{password}")
 
 
 def test_http_app_unexpected_error_returns_generic_internal_error(
     harness: BffHarness, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(harness.identity, "authorization_url", _broken_provider)
+    monkeypatch.setattr(harness.identity, "login", _broken_provider)
+    binder, csrf = harness.identity_challenge()
 
-    result = harness.call("GET", "/auth/login")
+    result = harness.call(
+        "POST",
+        "/web/auth/login",
+        body=json.dumps({"email": "demo@cmvplatform.example", "password": "synthetic"}),
+        headers=EDGE_HEADERS | {"origin": APP_ORIGIN, "x-csrf-token": csrf, "content-type": "application/json"},
+        cookies=[f"__Host-cmv_identity={binder}"],
+    )
 
     assert result["statusCode"] == 500
     assert json.loads(str(result["body"]))["code"] == "INTERNAL_ERROR"
     assert "synthetic internal detail" not in str(result["body"]) + harness.log.getvalue()
+
+
+@pytest.mark.parametrize(
+    ("traceparent", "expected"),
+    [
+        ("synthetic-secret", None),
+        (
+            "00-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbb-01",
+            "00-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbb-01",
+        ),
+    ],
+)
+def test_request_middleware_logs_only_valid_traceparent(
+    harness: BffHarness, traceparent: str, expected: str | None
+) -> None:
+    harness.call("GET", "/web/session", headers={"traceparent": traceparent})
+
+    logged = json.loads(harness.log.getvalue().splitlines()[-1])
+    assert logged.get("traceId") == expected

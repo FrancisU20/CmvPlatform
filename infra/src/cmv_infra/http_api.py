@@ -30,7 +30,18 @@ ACCESS_LOG_FORMAT: Final = json.dumps(
         "authorizerError": "$context.authorizer.error",
     }
 )
-PUBLIC_PREFIXES: Final = ("/auth/{proxy+}", "/web/{proxy+}")
+WEB_PREFIX: Final = "/web/{proxy+}"
+MOBILE_AUTH_ACTIONS: Final = (
+    "register",
+    "confirm",
+    "resend",
+    "login",
+    "forgot-password",
+    "reset-password",
+    "refresh",
+    "logout",
+)
+MOBILE_API_SCOPE: Final = "cmv-api/mobile"
 MOBILE_PREFIX: Final = "/m/{proxy+}"
 
 
@@ -46,12 +57,16 @@ class HttpApi(Construct):
         super().__init__(scope, construct_id)
         integration = integrations.HttpLambdaIntegration("AppBff", function)
         self.api = apigateway.HttpApi(self, "Api", api_name=resource_name(settings.environment, "api"))
-        self.api.add_routes(path=PUBLIC_PREFIXES[0], methods=[apigateway.HttpMethod.ANY], integration=integration)
-        self.api.add_routes(path=PUBLIC_PREFIXES[1], methods=[apigateway.HttpMethod.ANY], integration=integration)
+        self.api.add_routes(path=WEB_PREFIX, methods=[apigateway.HttpMethod.ANY], integration=integration)
+        tuple(
+            self.api.add_routes(path=f"/m/auth/{action}", methods=[apigateway.HttpMethod.POST], integration=integration)
+            for action in MOBILE_AUTH_ACTIONS
+        )
         self.api.add_routes(
             path=MOBILE_PREFIX,
             methods=[apigateway.HttpMethod.ANY],
             integration=integration,
+            authorization_scopes=[MOBILE_API_SCOPE],
             authorizer=authorizers.HttpJwtAuthorizer(
                 "MobileJwt",
                 f"https://cognito-idp.{identity.region}.amazonaws.com/{identity.user_pool.user_pool_id}",

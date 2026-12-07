@@ -21,6 +21,9 @@ def _claims(harness: BffHarness, account_id: str = ACCOUNT_ID) -> dict[str, str]
         "client_id": MOBILE_CLIENT_ID,
         "token_use": "access",
         "iat": str(now),
+        "auth_time": str(now),
+        "origin_jti": "synthetic-family",
+        "scope": "cmv-api/mobile",
         "exp": str(now + 600),
     }
 

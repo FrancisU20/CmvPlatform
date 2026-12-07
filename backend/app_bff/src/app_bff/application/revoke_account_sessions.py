@@ -2,13 +2,13 @@ from app_bff.application.bff_errors import identity_unavailable
 from app_bff.application.identity_rejected import IdentityRejectedError
 from app_bff.application.identity_unavailable import IdentityUnavailableError
 from app_bff.application.ports.clock import Clock
-from app_bff.application.ports.identity_provider import IdentityProvider
+from app_bff.application.ports.member_identity import MemberIdentity
 from app_bff.application.ports.revocation_repository import RevocationRepository
 from app_bff.domain.session_policy import REFRESH_TOKEN_MAX_LIFETIME_SECONDS
 
 
 class RevokeAccountSessions:
-    def __init__(self, revocations: RevocationRepository, identity: IdentityProvider, clock: Clock) -> None:
+    def __init__(self, revocations: RevocationRepository, identity: MemberIdentity, clock: Clock) -> None:
         self._revocations = revocations
         self._identity = identity
         self._clock = clock
