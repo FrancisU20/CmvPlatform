@@ -7,7 +7,7 @@ export function MemberField({ label, ...properties }: TextInputProps & { readonl
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
       <TextInput {...properties} accessibilityLabel={label} autoCorrect={false}
-        placeholderTextColor="#AEBAC9" style={styles.input} />
+        placeholderTextColor="#596C82" style={styles.input} />
     </View>
   );
 }

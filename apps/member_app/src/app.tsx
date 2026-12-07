@@ -41,5 +41,5 @@ function MemberApp() {
 }
 
 export function App() {
-  return <><MemberApp /><StatusBar style="light" /></>;
+  return <><MemberApp /><StatusBar style="dark" /></>;
 }
