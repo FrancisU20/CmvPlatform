@@ -16,12 +16,13 @@ SYNTHETIC_ZONE = "Z0000000000000EXAMPLE"
 
 
 def _stacks(
-    *, custom_domain: bool = False, alarm_email: str = "", prepare_cutover: bool = False
+    *, custom_domain: bool = False, alarm_email: str = "", prepare_cutover: bool = False, pause_cutover: bool = False
 ) -> tuple[Template, Template]:
     context: dict[str, object] = {
         "aws:cdk:bundling-stacks": [],
         "alarmEmail": alarm_email,
         "prepareIdentityCutover": prepare_cutover,
+        "pauseIdentityCutover": pause_cutover,
     }
     domain = {"hostedZoneId": SYNTHETIC_ZONE, "parentDomain": "cmvplatform.example"}
     app = App(context=context | domain if custom_domain else context)
@@ -92,6 +93,18 @@ def test_identity_cutover_preparation_preserves_old_exports_and_keeps_direct_rou
             "FunctionName": "cmv-dev-app-bff",
             "Environment": {"Variables": {"IDENTITY_ENABLED": "false"}},
         },
+    )
+
+
+def test_identity_cutover_pause_closes_direct_routes_without_changing_identity_stack() -> None:
+    active_identity, _ = _stacks()
+    paused_identity, paused_app = _stacks(pause_cutover=True)
+
+    assert paused_identity.to_json() == active_identity.to_json()
+    assert paused_app.to_json()["Outputs"]["IdentityCutoverPrepared"]["Value"] == "paused"
+    paused_app.has_resource_properties(
+        "AWS::Lambda::Function",
+        {"FunctionName": "cmv-dev-app-bff", "Environment": {"Variables": {"IDENTITY_ENABLED": "false"}}},
     )
 
 
