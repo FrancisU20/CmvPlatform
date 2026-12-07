@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: CmvPlatform App API
-  version: 0.1.0
+  version: 0.2.0
   description: >-
-    Contrato HTTP del AppBff para web (/auth, /web) y móvil (/m). JSON en camelCase,
+    Contrato HTTP del AppBff para web (/web) y móvil (/m). JSON en camelCase,
     fechas YYYY-MM-DD, timestamps UTC y errores application/problem+json (RFC 9457).
 servers:
   - url: https://cmv-dev-app.{parentDomain}
@@ -23,108 +23,396 @@ tags:
   - name: session
   - name: tenancy
 paths:
-  /auth/login:
+  /web/auth/bootstrap:
     get:
       tags: [auth]
-      operationId: startWebLogin
-      summary: Inicia Authorization Code con PKCE hacia Managed Login
+      operationId: getWebIdentityChallenge
+      summary: Emite prueba CSRF ligada a una cookie temporal de identidad
       responses:
-        "302":
-          description: Redirección a Cognito Managed Login con state, nonce y code_challenge
-          headers:
-            Location:
+        "200":
+          description: Desafío emitido con la cookie temporal __Host-cmv_identity
+          content:
+            application/json:
               schema:
-                type: string
-                format: uri
-            apigw-requestid:
-              $ref: "#/components/headers/RequestId"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        "503":
-          $ref: "#/components/responses/ServiceUnavailable"
-  /auth/callback:
-    get:
-      tags: [auth]
-      operationId: completeWebLogin
-      summary: Recibe el código de autorización y crea la sesión opaca
-      description: >-
-        Si el inicio de sesión falla no crea sesión y redirige a la app con loginError igual al código del problema
-        (REQUEST_INVALID, LOGIN_REJECTED o IDENTITY_PROVIDER_UNAVAILABLE).
-      parameters:
-        - name: code
-          in: query
-          required: false
-          schema:
-            type: string
-            minLength: 1
-            maxLength: 2048
-        - name: state
-          in: query
-          required: false
-          schema:
-            type: string
-            minLength: 16
-            maxLength: 512
-        - name: error
-          in: query
-          required: false
-          description: Error que Cognito envía en lugar del código
-          schema:
-            type: string
-            maxLength: 128
-      responses:
-        "302":
-          description: Sesión creada, o inicio de sesión fallido con loginError; redirección a la app sin tokens en la URL
-          headers:
-            Set-Cookie:
-              description: __Host-cmv_session con Secure, HttpOnly, SameSite=Lax y Path=/
-              schema:
-                type: string
-            Location:
-              schema:
-                type: string
-                format: uri
-            apigw-requestid:
-              $ref: "#/components/headers/RequestId"
-  /auth/logout:
+                type: object
+                required: [csrfToken]
+                properties:
+                  csrfToken:
+                    type: string
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /web/session/logout:
     post:
-      tags: [auth]
+      tags: [session]
       operationId: logoutWeb
-      summary: Revoca el refresh token, elimina la sesión y redirige al logout de Cognito
-      description: >-
-        Con Accept application/json responde 200 con la URL de logout de Managed Login para que la app navegue a ella;
-        sin ese encabezado responde 302.
+      summary: Revoca la sesión web y expira su cookie
       security:
         - webSession: []
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
       responses:
-        "200":
-          description: Sesión cerrada; la app debe navegar a logoutUrl para cerrar también Managed Login
-          headers:
-            Set-Cookie:
-              description: Expira __Host-cmv_session
-              schema:
-                type: string
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WebLogout"
-        "302":
-          description: Redirección al endpoint de logout de Managed Login
-          headers:
-            Set-Cookie:
-              description: Expira __Host-cmv_session
-              schema:
-                type: string
-            Location:
-              schema:
-                type: string
-                format: uri
+        "204":
+          description: Sesión cerrada
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /web/auth/register:
+    post:
+      tags: [auth]
+      operationId: WebRegister
+      summary: Solicita el registro de una cuenta
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Registration"
+      responses:
+        "204":
+          description: Solicitud procesada
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /web/auth/confirm:
+    post:
+      tags: [auth]
+      operationId: WebConfirm
+      summary: Confirma el código de registro
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailCode"
+      responses:
+        "204":
+          description: Solicitud procesada
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /web/auth/resend:
+    post:
+      tags: [auth]
+      operationId: WebResend
+      summary: Solicita el reenvío del código de registro
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailRequest"
+      responses:
+        "204":
+          description: Solicitud procesada
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /web/auth/login:
+    post:
+      tags: [auth]
+      operationId: WebLogin
+      summary: Inicia sesión con correo y contraseña
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailCredential"
+      responses:
+        "204":
+          description: Solicitud procesada
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /web/auth/forgot-password:
+    post:
+      tags: [auth]
+      operationId: WebRequestRecovery
+      summary: Solicita un código de recuperación
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailRequest"
+      responses:
+        "204":
+          description: Solicitud procesada
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /web/auth/reset-password:
+    post:
+      tags: [auth]
+      operationId: WebCompleteRecovery
+      summary: Establece una contraseña nueva con el código
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordRecovery"
+      responses:
+        "204":
+          description: Solicitud procesada
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /m/auth/register:
+    post:
+      tags: [auth]
+      operationId: MobileRegister
+      summary: Solicita el registro de una cuenta
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Registration"
+      responses:
+        "204":
+          description: Solicitud procesada
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /m/auth/confirm:
+    post:
+      tags: [auth]
+      operationId: MobileConfirm
+      summary: Confirma el código de registro
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailCode"
+      responses:
+        "204":
+          description: Solicitud procesada
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /m/auth/resend:
+    post:
+      tags: [auth]
+      operationId: MobileResend
+      summary: Solicita el reenvío del código de registro
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailRequest"
+      responses:
+        "204":
+          description: Solicitud procesada
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /m/auth/login:
+    post:
+      tags: [auth]
+      operationId: MobileLogin
+      summary: Inicia sesión con correo y contraseña
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailCredential"
+      responses:
+        "200":
+          description: Sesión móvil iniciada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MobileCredentials"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /m/auth/forgot-password:
+    post:
+      tags: [auth]
+      operationId: MobileRequestRecovery
+      summary: Solicita un código de recuperación
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailRequest"
+      responses:
+        "204":
+          description: Solicitud procesada
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /m/auth/reset-password:
+    post:
+      tags: [auth]
+      operationId: MobileCompleteRecovery
+      summary: Establece una contraseña nueva con el código
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordRecovery"
+      responses:
+        "204":
+          description: Solicitud procesada
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /m/auth/refresh:
+    post:
+      tags: [auth]
+      operationId: refreshMobile
+      summary: Renueva la sesión móvil
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MobileRefresh"
+      responses:
+        "200":
+          description: Sesión móvil renovada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MobileCredentials"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /m/auth/logout:
+    post:
+      tags: [auth]
+      operationId: logoutMobile
+      summary: Revoca la sesión móvil actual
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MobileRefresh"
+      responses:
+        "204":
+          description: Sesión móvil cerrada
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /web/session:
     get:
       tags: [session]
@@ -529,14 +817,95 @@ components:
         expiresAt:
           type: string
           format: date-time
-    WebLogout:
+    EmailRequest:
       type: object
       additionalProperties: false
-      required: [logoutUrl]
+      required: [email]
       properties:
-        logoutUrl:
+        email:
           type: string
-          format: uri
+          format: email
+          maxLength: 254
+    EmailCredential:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          format: password
+          maxLength: 256
+    Registration:
+      type: object
+      additionalProperties: false
+      required: [email, password, ageConfirmed]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          format: password
+          minLength: 12
+          maxLength: 256
+        ageConfirmed:
+          const: true
+          description: Confirma que la persona tiene 13 años o más
+    EmailCode:
+      type: object
+      additionalProperties: false
+      required: [email, code]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        code:
+          type: string
+          pattern: "^[0-9]{6}$"
+    PasswordRecovery:
+      type: object
+      additionalProperties: false
+      required: [email, code, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        code:
+          type: string
+          pattern: "^[0-9]{6}$"
+        password:
+          type: string
+          format: password
+          minLength: 12
+          maxLength: 256
+    MobileRefresh:
+      type: object
+      additionalProperties: false
+      required: [refreshToken]
+      properties:
+        refreshToken:
+          type: string
+          description: Credencial opaca emitida por el BFF
+    MobileCredentials:
+      type: object
+      additionalProperties: false
+      required: [accessToken, refreshToken, expiresAt]
+      properties:
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+          description: Credencial opaca emitida por el BFF
+        expiresAt:
+          type: string
+          format: date-time
     MobileSession:
       type: object
       additionalProperties: false

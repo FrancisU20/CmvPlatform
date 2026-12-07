@@ -1,6 +1,5 @@
 import type { ApiResult } from "../api/api-result.ts";
 import type { JsonValue } from "../api/json-value.ts";
-import type { SessionStatus } from "./session-status.ts";
 
 export interface SessionPayload {
   readonly expiresAt: string;
@@ -20,12 +19,6 @@ function asSession(value: JsonValue): SessionPayload | null {
   return typeof csrfToken === "string" ? { expiresAt, csrfToken } : { expiresAt };
 }
 
-export function readSession(result: ApiResult<JsonValue>): { status: SessionStatus; session: SessionPayload | null } {
-  if (!result.ok) {
-    return { status: { kind: "signedOut", problemCode: result.problem.code }, session: null };
-  }
-  const session = asSession(result.value);
-  return session === null
-    ? { status: { kind: "signedOut" }, session: null }
-    : { status: { kind: "signedIn", expiresAt: session.expiresAt }, session };
+export function readSession(result: ApiResult<JsonValue>): SessionPayload | null {
+  return result.ok ? asSession(result.value) : null;
 }

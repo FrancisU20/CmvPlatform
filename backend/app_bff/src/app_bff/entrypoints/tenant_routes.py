@@ -8,14 +8,15 @@ from app_bff.application.bff_errors import privileged_operations_disabled
 from app_bff.application.idempotency_requirement import require_idempotency
 from app_bff.application.tenant_request import TenantRequest
 from app_bff.domain.command_request import CommandRequest
+from app_bff.domain.mobile_claims_reader import mobile_claims
 from app_bff.domain.module_reply import ModuleReply
 from app_bff.domain.request_trace import RequestTrace
 from app_bff.domain.tenant_operation import TenantOperation
+from app_bff.domain.validated_traceparent import validated_traceparent
 from app_bff.entrypoints.auth_routes import web_mutation
 from app_bff.entrypoints.bff_services import BffServices
 from app_bff.entrypoints.enrollment_body import identifier_parameter, read_enrollment
 from app_bff.entrypoints.http_payload import json_response
-from app_bff.entrypoints.mobile_claims_reader import mobile_claims
 from app_bff.entrypoints.session_cookie import SESSION_COOKIE, read_cookie
 
 WEB_PREFIX: Final = "/web"
@@ -29,7 +30,7 @@ type CallerReader = Callable[[], str]
 
 def _trace(app: APIGatewayHttpResolver) -> RequestTrace:
     event = app.current_event
-    return RequestTrace(event.request_context.request_id, event.headers.get("traceparent"))
+    return RequestTrace(event.request_context.request_id, validated_traceparent(event.headers.get("traceparent")))
 
 
 def _reply(reply: ModuleReply) -> Response[str]:

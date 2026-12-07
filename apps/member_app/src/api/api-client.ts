@@ -31,7 +31,7 @@ async function toResult(response: Response): Promise<ApiResult<JsonValue>> {
 function commandHeaders(options: CommandOptions, newIdempotencyKey: () => string): Record<string, string> {
   return {
     [HttpHeader.CONTENT_TYPE]: JSON_MEDIA_TYPE,
-    ...(options.idempotent ? { [HttpHeader.IDEMPOTENCY_KEY]: newIdempotencyKey() } : {}),
+    ...(options.idempotent ? { [HttpHeader.IDEMPOTENCY_KEY]: options.idempotencyKey ?? newIdempotencyKey() } : {}),
     ...(options.csrfToken === undefined ? {} : { [HttpHeader.CSRF_TOKEN]: options.csrfToken }),
   };
 }

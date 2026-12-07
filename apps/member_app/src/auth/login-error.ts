@@ -1,15 +1,13 @@
-import type { SessionStatus } from "./session-status.ts";
-
-export const LOGIN_ERROR_PARAMETER = "loginError";
-
-export function hasLoginError(search: string): boolean {
-  return new URLSearchParams(search).has(LOGIN_ERROR_PARAMETER);
-}
-
-export function withLoginError(status: SessionStatus, search: string): SessionStatus {
-  const problemCode = new URLSearchParams(search).get(LOGIN_ERROR_PARAMETER);
-  if (status.kind !== "signedOut" || problemCode === null) {
-    return status;
+export function identityErrorMessage(code: string): string {
+  switch (code) {
+    case "LOGIN_REJECTED":
+    case "TOKEN_REJECTED":
+      return "No se pudo completar la solicitud. Revisa los datos e inténtalo de nuevo.";
+    case "TOO_MANY_ATTEMPTS":
+      return "Hay demasiados intentos. Espera y vuelve a intentarlo.";
+    case "REQUEST_INVALID":
+      return "Revisa que los datos estén completos y tengan el formato indicado.";
+    default:
+      return "El servicio no está disponible en este momento. Inténtalo de nuevo.";
   }
-  return { kind: "signedOut", problemCode, loginFailed: true };
 }

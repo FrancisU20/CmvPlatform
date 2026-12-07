@@ -1,9 +1,6 @@
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass
-from typing import Final
-
-DEFAULT_POST_LOGIN_PATH: Final = "/"
+from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True)
@@ -14,10 +11,10 @@ class BffSettings:
     user_pool_id: str
     web_client_id: str
     mobile_client_id: str
-    cognito_domain: str
     app_origin: str
+    edge_origin_proof: str = field(repr=False)
+    identity_enabled: bool
     session_keys_parameter: str
-    post_login_path: str
     organizations_function: str
     people_function: str
 
@@ -30,10 +27,10 @@ class BffSettings:
             user_pool_id=variables["USER_POOL_ID"],
             web_client_id=variables["WEB_CLIENT_ID"],
             mobile_client_id=variables["MOBILE_CLIENT_ID"],
-            cognito_domain=variables["COGNITO_DOMAIN"],
             app_origin=variables["APP_ORIGIN"],
+            edge_origin_proof=variables["EDGE_ORIGIN_PROOF"],
+            identity_enabled=variables["IDENTITY_ENABLED"] == "true",
             session_keys_parameter=variables["SESSION_KEYS_PARAMETER"],
-            post_login_path=variables.get("POST_LOGIN_PATH", DEFAULT_POST_LOGIN_PATH),
             organizations_function=variables["ORGANIZATIONS_FUNCTION"],
             people_function=variables["PEOPLE_FUNCTION"],
         )

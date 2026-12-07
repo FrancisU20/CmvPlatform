@@ -3,7 +3,8 @@ from typing import TYPE_CHECKING, Final
 from botocore.exceptions import ClientError
 
 from app_bff.adapters.dynamodb_item import CONDITIONAL_CHECK_FAILED, EXPIRES_AT, item_key, number
-from app_bff.domain.attempt_policy import ATTEMPT_WINDOW_SECONDS, ATTEMPTS_PER_WINDOW
+from app_bff.domain.attempt_limit import AttemptLimit
+from app_bff.domain.attempt_policy import ENROLLMENT_ATTEMPTS
 
 if TYPE_CHECKING:
     from mypy_boto3_dynamodb.client import DynamoDBClient
@@ -16,9 +17,11 @@ class DynamoDbAttemptLimiter:
         self._client = client
         self._table = table_name
 
-    def retry_after(self, account_id: str, bucket: str, now: int) -> int | None:
-        window_start = now - now % ATTEMPT_WINDOW_SECONDS
-        window_end = window_start + ATTEMPT_WINDOW_SECONDS
+    def retry_after(
+        self, account_id: str, bucket: str, now: int, limit: AttemptLimit = ENROLLMENT_ATTEMPTS
+    ) -> int | None:
+        window_start = now - now % limit.window_seconds
+        window_end = window_start + limit.window_seconds
         try:
             self._client.update_item(
                 TableName=self._table,
@@ -27,7 +30,7 @@ class DynamoDbAttemptLimiter:
                 ConditionExpression="attribute_not_exists(attempts) OR attempts < :limit",
                 ExpressionAttributeValues={
                     ":one": number(1),
-                    ":limit": number(ATTEMPTS_PER_WINDOW),
+                    ":limit": number(limit.maximum),
                     ":expires": number(window_end),
                 },
             )

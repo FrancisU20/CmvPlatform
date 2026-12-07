@@ -2,7 +2,7 @@ from typing import TYPE_CHECKING, Final
 
 from botocore.exceptions import ClientError
 
-from app_bff.adapters.dynamodb_item import CONDITIONAL_CHECK_FAILED, number, read_number
+from app_bff.adapters.dynamodb_item import CONDITIONAL_CHECK_FAILED, EXPIRES_AT, item_key, number, read_number
 
 if TYPE_CHECKING:
     from mypy_boto3_dynamodb.client import DynamoDBClient
@@ -42,3 +42,16 @@ class DynamoDbRevocationRepository:
         except ClientError as error:
             if error.response.get("Error", {}).get("Code") != CONDITIONAL_CHECK_FAILED:
                 raise
+
+    def family_revoked(self, family: str, now: int) -> bool:
+        found = self._client.get_item(
+            TableName=self._table, Key=item_key(f"MOBILE#{family}", REVOCATION_SORT), ConsistentRead=True
+        )
+        item = found.get("Item")
+        return bool(item and read_number(item, EXPIRES_AT) > now)
+
+    def revoke_family(self, family: str, expires_at: int) -> None:
+        self._client.put_item(
+            TableName=self._table,
+            Item={**item_key(f"MOBILE#{family}", REVOCATION_SORT), EXPIRES_AT: number(expires_at)},
+        )

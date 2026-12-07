@@ -13,19 +13,18 @@ from observability.structured_logger import StructuredLogger
 from app_bff.domain.bff_error import BffError
 from app_bff.domain.error_kind import ErrorKind
 from app_bff.domain.problem_code import ProblemCode
+from app_bff.domain.validated_traceparent import validated_traceparent
 from app_bff.entrypoints.problem_response import PROBLEM_MEDIA_TYPE, problem_response
 
 type Middleware = Callable[[APIGatewayHttpResolver, NextMiddleware], Response[str]]
 
-REDIRECTED_ERROR_CONTEXT: Final = "redirected_error"
 UNMATCHED_ROUTE: Final = "UNMATCHED"
-FAILED_KINDS: Final = frozenset({ErrorKind.UNEXPECTED, ErrorKind.UNAVAILABLE})
 
 
-def _outcome(status: int, redirected: BffError | None) -> Outcome:
-    if status >= HTTPStatus.INTERNAL_SERVER_ERROR or (redirected is not None and redirected.kind in FAILED_KINDS):
+def _outcome(status: int) -> Outcome:
+    if status >= HTTPStatus.INTERNAL_SERVER_ERROR:
         return Outcome.FAILED
-    return Outcome.REJECTED if status >= HTTPStatus.BAD_REQUEST or redirected is not None else Outcome.SUCCEEDED
+    return Outcome.REJECTED if status >= HTTPStatus.BAD_REQUEST else Outcome.SUCCEEDED
 
 
 def _problem_code(response: Response[str]) -> str | None:
@@ -53,16 +52,14 @@ def request_middleware(logger: StructuredLogger) -> Middleware:
     def middleware(app: APIGatewayHttpResolver, next_middleware: NextMiddleware) -> Response[str]:
         started = time.monotonic()
         event = app.current_event
-        logger.bind_request(event.request_context.request_id, event.headers.get("traceparent"))
+        logger.bind_request(event.request_context.request_id, validated_traceparent(event.headers.get("traceparent")))
         route = app.request.route
         response = _guarded(app, next_middleware)
-        stored = app.context.get(REDIRECTED_ERROR_CONTEXT)
-        redirected = stored if isinstance(stored, BffError) else None
-        error_code = _problem_code(response) or (redirected.code if redirected else None)
+        error_code = _problem_code(response)
         logger.record(
             LogEvent(
                 operation=_operation(event.request_context.http.method, route, error_code),
-                outcome=_outcome(response.status_code, redirected),
+                outcome=_outcome(response.status_code),
                 duration_ms=int((time.monotonic() - started) * 1000),
                 error_code=error_code,
             )

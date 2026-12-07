@@ -1,5 +1,7 @@
 from typing import Protocol
 
+from app_bff.domain.web_identity_claims import WebIdentityClaims
+
 
 class IdTokenVerifier(Protocol):
-    def account_id(self, id_token: str, expected_nonce: str) -> str: ...
+    def claims(self, id_token: str) -> WebIdentityClaims: ...

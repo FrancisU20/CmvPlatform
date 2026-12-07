@@ -50,17 +50,26 @@ Cambiar `parentDomain` reemplaza los certificados, que `cmv-dev-app` importa por
 
 | Clave | Dónde | Uso |
 |---|---|---|
-| `cognitoDomainPrefix` | Contexto de CDK (opcional) | Prefijo del dominio de Managed Login. Por defecto `cmv-dev-platform` |
-| `parentDomain` | Contexto de CDK | Dominio padre de `cmv-dev-app` y `cmv-dev-api`. Sin él se usa el dominio sintético `cmvplatform.example`, válido solo para synth y tests; `hostedZoneId` sin `parentDomain` falla. Un despliegue local sin contexto cambiaría los callbacks de Cognito al dominio sintético |
+| `cognitoDomainPrefix` | Contexto de CDK (opcional) | Prefijo del dominio legado mientras se prepara el corte de E1. Por defecto `cmv-dev-platform` |
+| `parentDomain` | Contexto de CDK | Dominio padre de `cmv-dev-app` y `cmv-dev-api`. Sin él se usa el dominio sintético `cmvplatform.example`, válido solo para synth y tests; `hostedZoneId` sin `parentDomain` falla. |
 | `hostedZoneId` | Contexto de CDK (opcional) | Zona Route 53 de `parentDomain`. Con él, `cmv-dev-certificates` emite y valida por DNS los certificados de `cmv-dev-app` y `cmv-dev-api`; sin él no hay dominios propios |
 | `githubRepository` | Contexto de CDK (opcional) | Sujeto inmutable `dueño@idDueño/repositorio@idRepositorio` en el que confía el rol `cmv-platform-deploy` (`gh api repos/<dueño>/<repo>/actions/oidc/customization/sub`). Sin él no se sintetiza `cmv-platform-access`; con él también se exige `hostedZoneId` |
 | `alarmEmail` | Contexto de CDK (opcional en synth y tests; el workflow exige la variable `CMV_ALARM_EMAIL`) | Correo suscrito al tema `cmv-{ambiente}-alarms`. AWS envía un correo de confirmación que hay que aceptar; sin suscripción, la alarma existe pero no avisa |
 | `/cmv/{ambiente}/notifications/brevo-api-key` | SSM SecureString con la clave `aws/ssm` | Clave de API de Brevo del gestor de correo (E4). La crea a mano el dueño de la cuenta de Brevo; nunca va al repositorio |
 | `@aws-cdk/core:bootstrapQualifier` y `toolkitStackName` | `infra/cdk.json` | `cmvplat` y `CDKToolkit-cmvplat`: bootstrap de CDK propio de CmvPlatform, separado del de la cuenta |
 | `/cmv/{ambiente}/app-bff/session-keys` | SSM SecureString con la clave `aws/ssm` | JSON `{"activeKeyId": "...", "keys": {"<id>": "<base64 de 32 bytes>"}}`. Se crea a mano en la etapa B; CDK solo da permiso de lectura |
-| `EXPO_PUBLIC_MOBILE_API_BASE_URL`, `EXPO_PUBLIC_COGNITO_ISSUER` y `EXPO_PUBLIC_MOBILE_CLIENT_ID` | Variables públicas de la app | Datos no secretos de Cognito y de la API para la app móvil |
+| `EXPO_PUBLIC_MOBILE_API_BASE_URL` | Variable pública de la app móvil | URL HTTPS del BFF en DEV |
+| `EXPO_PUBLIC_DEFAULT_TENANT_ID` | Variable pública de la app | Iglesia de entrada en ausencia de enlace. En DEV el workflow publica Iglesia Sintética Norte (`6f1b8d0e-0000-4000-8000-0000000a0001`) |
+| `CMV_EDGE_ORIGIN_PROOF` | Secreto GitHub Actions | Valor aleatorio base64url de al menos 43 caracteres. El workflow lo pasa como parámetro NoEcho a CloudFront y al BFF de DEV |
 
-Rotar la clave de sesión: agregar una clave nueva al JSON, cambiar `activeKeyId`, publicar una versión nueva de la Lambda para que todas las instancias lean el mismo juego de claves, y retirar la anterior cuando venzan las sesiones (12 horas). Una sesión sellada con una clave retirada responde 401 y se borra.
+Rotar la clave de sesión: agregar una clave nueva al JSON, cambiar `activeKeyId`, publicar una versión nueva de la Lambda para que todas las instancias lean el mismo juego de claves, y retirar la anterior cuando venzan las sesiones emitidas con ella (12 horas en web y hasta 30 días en móvil). Una sesión sellada con una clave retirada responde 401 y se borra.
+
+## Corte de identidad de E1 a E2b en DEV
+
+1. Confirmar que el pool mantiene correo como nombre de usuario, y verificar que las cuentas sean compatibles con la normalización del correo. Proveer el secreto `CMV_EDGE_ORIGIN_PROOF` en el registro de secretos del workflow. El corte requiere autorización explícita.
+2. Ejecutar `Deploy` con `cmv-dev-identity cmv-dev-app` y `prepare_identity_cutover` activado. El BFF ya importa el cliente móvil nuevo. Se conservan temporalmente los exports del cliente y dominio legados para que CloudFormation pueda retirar los imports antiguos. Durante esta fase la autenticación nueva permanece cerrada.
+3. Ejecutar los mismos stacks con `prepare_identity_cutover` desactivado. CloudFormation retira el cliente móvil público y el dominio de E1 antes de activar las rutas nuevas, y publica la app web. Se requiere volver a iniciar sesión.
+4. Verificar el registro sintético, el inicio de sesión, la sesión móvil y el alta desde la app. En caso de revertir a E1, cerrar primero las rutas E2b y conservar el pool.
 
 ## Reglas
 
