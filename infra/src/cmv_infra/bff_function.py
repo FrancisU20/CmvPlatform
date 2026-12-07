@@ -37,7 +37,7 @@ class BffFunction(Construct):
                     "WEB_CLIENT_ID": identity.web_client.user_pool_client_id,
                     "MOBILE_CLIENT_ID": identity.mobile_client.user_pool_client_id,
                     "EDGE_ORIGIN_PROOF": edge_origin_proof,
-                    "IDENTITY_ENABLED": str(not identity.preparing_cutover).lower(),
+                    "IDENTITY_ENABLED": str(identity.direct_identity_enabled).lower(),
                     "APP_ORIGIN": settings.app_origin,
                     "SESSION_KEYS_PARAMETER": settings.session_keys_parameter,
                     "ORGANIZATIONS_FUNCTION": dependencies.organizations.function_name,

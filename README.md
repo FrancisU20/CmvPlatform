@@ -69,7 +69,13 @@ Rotar la clave de sesión: agregar una clave nueva al JSON, cambiar `activeKeyId
 1. Confirmar que el pool mantiene correo como nombre de usuario, y verificar que las cuentas sean compatibles con la normalización del correo. Proveer el secreto `CMV_EDGE_ORIGIN_PROOF` en el registro de secretos del workflow. El corte requiere autorización explícita.
 2. Ejecutar `Deploy` con `cmv-dev-identity cmv-dev-app` y `prepare_identity_cutover` activado. El BFF ya importa el cliente móvil nuevo. Se conservan temporalmente los exports del cliente y dominio legados para que CloudFormation pueda retirar los imports antiguos. Durante esta fase la autenticación nueva permanece cerrada.
 3. Ejecutar los mismos stacks con `prepare_identity_cutover` desactivado. CloudFormation retira el cliente móvil público y el dominio de E1 antes de activar las rutas nuevas, y publica la app web. Se requiere volver a iniciar sesión.
-4. Verificar el registro sintético, el inicio de sesión, la sesión móvil y el alta desde la app. En caso de revertir a E1, cerrar primero las rutas E2b y conservar el pool.
+4. Verificar el registro sintético, el inicio de sesión, la sesión móvil y el alta desde la app.
+
+### Reversión a E1
+
+1. Ejecutar `Deploy` desde `master` con `identity_recovery=pause`, `stacks=cmv-dev-app` y `prepare_identity_cutover=false`. AppStack conserva el cliente móvil directo y publica el marcador `paused` con las rutas de identidad E2b cerradas.
+2. Ejecutar `Deploy` con `identity_recovery=restore`, `stacks=cmv-dev-identity cmv-dev-app` y `prepare_identity_cutover=false`. El workflow verifica el cierre por HTTPS, aplica el puente de Identity con los exports de ambas revisiones, restaura AppStack de E1 y por último restaura IdentityStack de E1 desde el SHA fijo. Publica la web E1 después de verificar la redirección de inicio de sesión.
+3. Probar inicio y renovación de una cuenta sintética existente. Para móvil, volver a compilar E1 con `EXPO_PUBLIC_MOBILE_API_BASE_URL`, `EXPO_PUBLIC_COGNITO_ISSUER` y el nuevo `EXPO_PUBLIC_MOBILE_CLIENT_ID` del cliente legado recreado. La reversión conserva el pool y deja cerrado el autorregistro de E1 en DEV.
 
 ## Reglas
 
