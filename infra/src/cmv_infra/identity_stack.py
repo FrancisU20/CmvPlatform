@@ -13,12 +13,16 @@ WEB_REFRESH_HOURS: Final = 12
 MOBILE_REFRESH_DAYS: Final = 30
 MINIMUM_PASSWORD_LENGTH: Final = 12
 CUTOVER_PREPARATION_CONTEXT: Final = "prepareIdentityCutover"
+CUTOVER_PAUSE_CONTEXT: Final = "pauseIdentityCutover"
 
 
 class IdentityStack(Stack):
     def __init__(self, scope: Construct, stack_id: str, settings: EnvironmentSettings) -> None:
         super().__init__(scope, stack_id)
         self.preparing_cutover = self.node.try_get_context(CUTOVER_PREPARATION_CONTEXT) in {True, "true"}
+        self.pausing_cutover = self.node.try_get_context(CUTOVER_PAUSE_CONTEXT) in {True, "true"}
+        if self.preparing_cutover and self.pausing_cutover:
+            raise ValueError("Identity preparation and pause are separate phases")
         self.user_pool = self._user_pool(settings)
         self.web_client = self._client(
             "WebClient", resource_name(settings.environment, WEB_CLIENT_COMPONENT), Duration.hours(WEB_REFRESH_HOURS)
@@ -33,6 +37,16 @@ class IdentityStack(Stack):
         add_identity_triggers(Construct(self, "IdentityTriggers"), settings, self.user_pool)
         Tags.of(self).add("Project", "CmvPlatform")
         Tags.of(self).add("Environment", settings.environment)
+
+    @property
+    def direct_identity_enabled(self) -> bool:
+        return not (self.preparing_cutover or self.pausing_cutover)
+
+    @property
+    def cutover_marker(self) -> str:
+        if self.pausing_cutover:
+            return "paused"
+        return str(self.preparing_cutover).lower()
 
     def _user_pool(self, settings: EnvironmentSettings) -> cognito.UserPool:
         return cognito.UserPool(
