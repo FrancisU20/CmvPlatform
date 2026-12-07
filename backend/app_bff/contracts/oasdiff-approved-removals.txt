@@ -1,0 +1,3 @@
+GET /auth/callback API path removed without deprecation
+GET /auth/login API path removed without deprecation
+POST /auth/logout API path removed without deprecation

@@ -1,6 +1,6 @@
 from app_bff.application.identity_rejected import IdentityRejectedError
 from app_bff.application.identity_unavailable import IdentityUnavailableError
-from app_bff.application.ports.identity_provider import IdentityProvider
+from app_bff.application.ports.member_identity import MemberIdentity
 from app_bff.application.ports.session_repository import SessionRepository
 from app_bff.application.web_mutation import WebMutation
 from app_bff.application.web_mutation_guard import WebMutationGuard
@@ -13,7 +13,7 @@ class LogoutWeb:
         authenticator: WebSessionAuthenticator,
         guard: WebMutationGuard,
         sessions: SessionRepository,
-        identity: IdentityProvider,
+        identity: MemberIdentity,
     ) -> None:
         self._authenticator = authenticator
         self._guard = guard
@@ -30,6 +30,3 @@ class LogoutWeb:
         except IdentityRejectedError, IdentityUnavailableError:
             return False
         return True
-
-    def logout_location(self) -> str:
-        return self._identity.logout_url()

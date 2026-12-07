@@ -1,4 +1,4 @@
-from aws_cdk import CfnOutput, Stack, Tags
+from aws_cdk import CfnOutput, CfnParameter, Stack, Tags
 from constructs import Construct
 
 from cmv_infra.api_alarms import ApiAlarms
@@ -9,12 +9,16 @@ from cmv_infra.http_api import HttpApi
 from cmv_infra.module_table import ModuleTable
 from cmv_infra.tenancy_modules import TenancyModules
 from cmv_infra.web_distribution import WebDistribution
+from cmv_infra.web_distribution_inputs import WebDistributionInputs
 
 
 class AppStack(Stack):
     def __init__(self, scope: Construct, stack_id: str, inputs: AppStackInputs) -> None:
         super().__init__(scope, stack_id)
         settings = inputs.settings
+        edge_origin_proof = CfnParameter(
+            self, "EdgeOriginProof", type="String", no_echo=True, allowed_pattern=r"[A-Za-z0-9_-]{43,128}"
+        ).value_as_string
         alarms = ApiAlarms(self, "Alarms", settings)
         modules = TenancyModules(self, "Tenancy", settings, inputs.tables, alarms.topic)
         bff = BffFunction(
@@ -27,13 +31,17 @@ class AppStack(Stack):
                 organizations=modules.organizations,
                 people=modules.people,
             ),
+            edge_origin_proof,
         )
         api = HttpApi(self, "HttpApi", settings, bff.function, inputs.identity)
         api.map_domain(settings, inputs.custom_domain)
         alarms.watch_server_errors(api.api)
-        web = WebDistribution(self, "Web", settings, api.api, inputs.custom_domain)
+        web = WebDistribution(
+            self, "Web", WebDistributionInputs(settings, api.api, inputs.custom_domain, edge_origin_proof)
+        )
         if inputs.custom_domain is not None:
             api.wait_for(web.distribution)
+        CfnOutput(self, "IdentityCutoverPrepared", value=str(inputs.identity.preparing_cutover).lower())
         CfnOutput(self, "DistributionDomain", value=web.distribution.distribution_domain_name)
         CfnOutput(self, "DistributionId", value=web.distribution.distribution_id)
         CfnOutput(self, "WebBucket", value=web.bucket.bucket_name)

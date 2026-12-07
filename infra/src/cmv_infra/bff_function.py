@@ -1,26 +1,15 @@
 from pathlib import Path
-from typing import Final
 
 from aws_cdk import Stack
 from aws_cdk import aws_iam as iam
 from constructs import Construct
 
 from cmv_infra.bff_dependencies import BffDependencies
+from cmv_infra.bff_package import APP_BFF_PACKAGE
 from cmv_infra.environment_settings import EnvironmentSettings
 from cmv_infra.identity_stack import IdentityStack
-from cmv_infra.lambda_package import LambdaPackage
 from cmv_infra.module_function import module_function
 from cmv_infra.module_function_spec import ModuleFunctionSpec
-
-APP_BFF_PACKAGE: Final = LambdaPackage(
-    project="cmv-app-bff",
-    handler="app_bff.entrypoints.handler.lambda_handler",
-    source_roots=(
-        Path("backend/app_bff/src/app_bff"),
-        Path("backend/observability/src/observability"),
-        Path("backend/messaging/src/messaging"),
-    ),
-)
 
 
 class BffFunction(Construct):
@@ -30,6 +19,7 @@ class BffFunction(Construct):
         construct_id: str,
         settings: EnvironmentSettings,
         dependencies: BffDependencies,
+        edge_origin_proof: str,
     ) -> None:
         super().__init__(scope, construct_id)
         table = dependencies.table
@@ -46,7 +36,8 @@ class BffFunction(Construct):
                     "USER_POOL_ID": identity.user_pool.user_pool_id,
                     "WEB_CLIENT_ID": identity.web_client.user_pool_client_id,
                     "MOBILE_CLIENT_ID": identity.mobile_client.user_pool_client_id,
-                    "COGNITO_DOMAIN": identity.domain.base_url().replace("https://", ""),
+                    "EDGE_ORIGIN_PROOF": edge_origin_proof,
+                    "IDENTITY_ENABLED": str(not identity.preparing_cutover).lower(),
                     "APP_ORIGIN": settings.app_origin,
                     "SESSION_KEYS_PARAMETER": settings.session_keys_parameter,
                     "ORGANIZATIONS_FUNCTION": dependencies.organizations.function_name,
@@ -63,7 +54,11 @@ class BffFunction(Construct):
         stack = Stack.of(self)
         self.function.add_to_role_policy(
             iam.PolicyStatement(
-                actions=["cognito-idp:DescribeUserPoolClient", "cognito-idp:AdminUserGlobalSignOut"],
+                actions=[
+                    "cognito-idp:DescribeUserPoolClient",
+                    "cognito-idp:AdminUserGlobalSignOut",
+                    "cognito-idp:AdminInitiateAuth",
+                ],
                 resources=[identity.user_pool.user_pool_arn],
             )
         )

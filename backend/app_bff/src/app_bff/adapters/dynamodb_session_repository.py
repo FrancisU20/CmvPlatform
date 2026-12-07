@@ -26,10 +26,6 @@ SESSION_PREFIX: Final = "SESSION#"
 SESSION_SORT: Final = "SESSION"
 
 
-def _key(session_hash: str) -> dict[str, AttributeValueTypeDef]:
-    return item_key(f"{SESSION_PREFIX}{session_hash}", SESSION_SORT)
-
-
 def _session(session_hash: str, item: Item) -> WebSession:
     return WebSession(
         session_hash=session_hash,
@@ -45,12 +41,16 @@ def _session(session_hash: str, item: Item) -> WebSession:
 
 
 class DynamoDbSessionRepository:
-    def __init__(self, client: DynamoDBClient, table_name: str) -> None:
+    def __init__(self, client: DynamoDBClient, table_name: str, prefix: str = SESSION_PREFIX) -> None:
         self._client = client
         self._table = table_name
+        self._prefix = prefix
+
+    def _key(self, session_hash: str) -> dict[str, AttributeValueTypeDef]:
+        return item_key(f"{self._prefix}{session_hash}", SESSION_SORT)
 
     def find(self, session_hash: str) -> WebSession | None:
-        found = self._client.get_item(TableName=self._table, Key=_key(session_hash), ConsistentRead=True)
+        found = self._client.get_item(TableName=self._table, Key=self._key(session_hash), ConsistentRead=True)
         item = found.get("Item")
         return _session(session_hash, item) if item else None
 
@@ -58,7 +58,7 @@ class DynamoDbSessionRepository:
         self._client.put_item(
             TableName=self._table,
             Item={
-                **_key(session.session_hash),
+                **self._key(session.session_hash),
                 "accountId": string(session.account_id),
                 "keyId": string(session.sealed_tokens.key_id),
                 "nonce": binary(session.sealed_tokens.nonce),
@@ -72,7 +72,7 @@ class DynamoDbSessionRepository:
         )
 
     def delete(self, session_hash: str) -> None:
-        self._client.delete_item(TableName=self._table, Key=_key(session_hash))
+        self._client.delete_item(TableName=self._table, Key=self._key(session_hash))
 
     def acquire_refresh_lease(self, session: WebSession, lease_until: int, now: int) -> bool:
         return self._conditional_update(
@@ -105,7 +105,7 @@ class DynamoDbSessionRepository:
         try:
             self._client.update_item(
                 TableName=self._table,
-                Key=_key(session_hash),
+                Key=self._key(session_hash),
                 UpdateExpression=update,
                 ConditionExpression=condition,
                 ExpressionAttributeValues=values,

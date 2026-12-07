@@ -1,74 +1,97 @@
 import json
-import urllib.parse
 
 import pytest
-from app_bff.domain.pkce import code_challenge
-from app_bff_doubles.bff_harness import APP_ORIGIN, BffHarness, cookie_value, header, set_cookies
+from app_bff.application.web_identity_guard import IDENTITY_CHALLENGE_SECONDS
+from app_bff_doubles.bff_harness import APP_ORIGIN, EDGE_HEADERS, BffHarness, HttpResult, cookie_value, set_cookies
+
+LOGIN_BODY = json.dumps({"email": "demo@cmvplatform.example", "password": "synthetic-password"})
 
 
-def _state_and_binder(harness: BffHarness) -> tuple[str, str, str]:
-    started = harness.call("GET", "/auth/login")
-    query = urllib.parse.parse_qs(urllib.parse.urlparse(header(started, "Location")).query)
-    return query["state"][0], query["code_challenge"][0], cookie_value(started, "__Host-cmv_login")
+def _login(
+    harness: BffHarness, binder: str, csrf_token: str, origin: str = APP_ORIGIN, body: str = LOGIN_BODY
+) -> HttpResult:
+    return harness.call(
+        "POST",
+        "/web/auth/login",
+        body=body,
+        headers=EDGE_HEADERS | {"origin": origin, "x-csrf-token": csrf_token, "content-type": "application/json"},
+        cookies=[f"__Host-cmv_identity={binder}"] if binder else [],
+    )
 
 
 def test_web_login_valid_login_keeps_jwts_on_server_and_sets_host_cookie(harness: BffHarness) -> None:
-    state, challenge, binder = _state_and_binder(harness)
-
-    completed = harness.call(
-        "GET", "/auth/callback", query={"code": "code-1", "state": state}, cookies=[f"__Host-cmv_login={binder}"]
-    )
+    binder, csrf = harness.identity_challenge()
+    completed = _login(harness, binder, csrf)
     secret = cookie_value(completed, "__Host-cmv_session")
     session = harness.call("GET", "/web/session", cookies=[f"__Host-cmv_session={secret}"])
 
     session_cookie = next(cookie for cookie in set_cookies(completed) if cookie.startswith("__Host-cmv_session="))
     exposed = json.dumps([completed, session]) + harness.log.getvalue()
-    assert completed["statusCode"] == 302
+    assert completed["statusCode"] == 204
     assert session["statusCode"] == 200
-    assert code_challenge(harness.identity.code_verifiers[0]) == challenge
+    assert secret != binder
+    assert any(cookie.startswith("__Host-cmv_identity=;") for cookie in set_cookies(completed))
     assert {"Path=/", "HttpOnly", "Secure", "SameSite=Lax"} <= {part.strip() for part in session_cookie.split(";")}
     assert "Domain" not in session_cookie
     assert "jwt" not in exposed
     assert "refresh" not in exposed
+    assert "synthetic-password" not in exposed
 
 
-@pytest.mark.parametrize("attack", ["unknown_state", "missing_binder", "other_binder", "replayed_state", "bad_nonce"])
-def test_web_login_tampered_callback_rejects_without_session(harness: BffHarness, attack: str) -> None:
-    state, _, binder = _state_and_binder(harness)
-    cookies = {
-        "missing_binder": [],
-        "other_binder": ["__Host-cmv_login=another-browser-binder-value"],
-    }.get(attack, [f"__Host-cmv_login={binder}"])
-    harness.verifier.tampered_nonce = attack == "bad_nonce"
-    if attack == "replayed_state":
-        harness.call("GET", "/auth/callback", query={"code": "code-1", "state": state}, cookies=cookies)
-    callback_state = "x" * 43 if attack == "unknown_state" else state
+@pytest.mark.parametrize(
+    ("invalid", "status", "problem"),
+    [
+        ("unknown_csrf", 403, "CSRF_REJECTED"),
+        ("missing_binder", 403, "CSRF_REJECTED"),
+        ("other_binder", 403, "CSRF_REJECTED"),
+        ("expired_binder", 403, "CSRF_REJECTED"),
+        ("invalid_id", 401, "LOGIN_REJECTED"),
+        ("other_origin", 403, "ORIGIN_REJECTED"),
+    ],
+)
+def test_web_login_invalid_binding_or_token_rejects_without_session(
+    harness: BffHarness, invalid: str, status: int, problem: str
+) -> None:
+    binder, csrf = harness.identity_challenge()
+    if invalid == "expired_binder":
+        harness.clock.current += IDENTITY_CHALLENGE_SECONDS
+    harness.verifier.rejected = invalid == "invalid_id"
+    binder = {"missing_binder": "", "other_binder": harness.identity_challenge()[0]}.get(invalid, binder)
 
-    rejected = harness.call("GET", "/auth/callback", query={"code": "code-2", "state": callback_state}, cookies=cookies)
+    rejected = _login(
+        harness,
+        binder,
+        "k1.synthetic-mismatch" if invalid == "unknown_csrf" else csrf,
+        "https://other.example" if invalid == "other_origin" else APP_ORIGIN,
+    )
 
-    assert rejected["statusCode"] == 302
-    assert header(rejected, "Location") == f"{APP_ORIGIN}/?loginError=LOGIN_REJECTED"
+    assert rejected["statusCode"] == status
+    assert json.loads(str(rejected["body"]))["code"] == problem
     assert not [cookie for cookie in set_cookies(rejected) if cookie.startswith("__Host-cmv_session=")]
 
 
 @pytest.mark.parametrize(
-    ("query", "unavailable", "code", "outcome"),
+    ("body", "unavailable", "code", "outcome"),
     [
-        ({"error": "access_denied"}, False, "REQUEST_INVALID", "rejected"),
-        ({"code": "code-1"}, True, "IDENTITY_PROVIDER_UNAVAILABLE", "failed"),
+        ("{}", False, "REQUEST_INVALID", "rejected"),
+        (LOGIN_BODY, True, "IDENTITY_PROVIDER_UNAVAILABLE", "failed"),
     ],
 )
-def test_web_login_provider_failure_redirects_to_app_and_logs_outcome(
-    harness: BffHarness, query: dict[str, str], unavailable: bool, code: str, outcome: str
+def test_web_login_provider_failure_returns_problem_and_logs_outcome(
+    harness: BffHarness, body: str, unavailable: bool, code: str, outcome: str
 ) -> None:
-    state, _, binder = _state_and_binder(harness)
+    binder, csrf = harness.identity_challenge()
     harness.identity.unavailable = unavailable
-
-    redirected = harness.call(
-        "GET", "/auth/callback", query=query | {"state": state}, cookies=[f"__Host-cmv_login={binder}"]
-    )
+    rejected = _login(harness, binder, csrf, body=body)
 
     logged = json.loads(harness.log.getvalue().splitlines()[-1])
-    assert header(redirected, "Location") == f"{APP_ORIGIN}/?loginError={code}"
-    assert any(cookie.startswith("__Host-cmv_login=;") for cookie in set_cookies(redirected))
+    assert json.loads(str(rejected["body"]))["code"] == code
+    assert not [cookie for cookie in set_cookies(rejected) if cookie.startswith("__Host-cmv_session=")]
     assert (logged["outcome"], logged["errorCode"]) == (outcome, code)
+
+
+def test_identity_bootstrap_direct_request_does_not_issue_challenge(harness: BffHarness) -> None:
+    response = harness.call("GET", "/web/auth/bootstrap", headers={"cloudfront-viewer-address": "192.0.2.1:443"})
+
+    assert response["statusCode"] == 403
+    assert not set_cookies(response)

@@ -2,10 +2,10 @@ from http import HTTPStatus
 
 from aws_lambda_powertools.event_handler import APIGatewayHttpResolver, Response
 
+from app_bff.domain.mobile_claims_reader import mobile_claims
 from app_bff.entrypoints.auth_routes import web_mutation
 from app_bff.entrypoints.bff_services import BffServices
 from app_bff.entrypoints.http_payload import NO_STORE, json_response, timestamp
-from app_bff.entrypoints.mobile_claims_reader import mobile_claims
 from app_bff.entrypoints.session_cookie import SESSION_COOKIE, expired_cookie, read_cookie
 
 

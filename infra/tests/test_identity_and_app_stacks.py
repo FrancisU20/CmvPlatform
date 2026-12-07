@@ -15,8 +15,14 @@ from cmv_infra.identity_stack import IdentityStack
 SYNTHETIC_ZONE = "Z0000000000000EXAMPLE"
 
 
-def _stacks(*, custom_domain: bool = False, alarm_email: str = "") -> tuple[Template, Template]:
-    context: dict[str, object] = {"aws:cdk:bundling-stacks": [], "alarmEmail": alarm_email}
+def _stacks(
+    *, custom_domain: bool = False, alarm_email: str = "", prepare_cutover: bool = False
+) -> tuple[Template, Template]:
+    context: dict[str, object] = {
+        "aws:cdk:bundling-stacks": [],
+        "alarmEmail": alarm_email,
+        "prepareIdentityCutover": prepare_cutover,
+    }
     domain = {"hostedZoneId": SYNTHETIC_ZONE, "parentDomain": "cmvplatform.example"}
     app = App(context=context | domain if custom_domain else context)
     settings = EnvironmentSettings.from_context(app, DeploymentEnvironment.DEV)
@@ -32,21 +38,61 @@ def _stacks(*, custom_domain: bool = False, alarm_email: str = "") -> tuple[Temp
     return Template.from_stack(identity), Template.from_stack(stack)
 
 
-def test_identity_stack_dev_separates_confidential_web_client_from_public_mobile_client() -> None:
+def test_identity_stack_dev_separates_confidential_web_and_mobile_clients() -> None:
     identity, _ = _stacks()
 
     clients = {
-        client["Properties"]["GenerateSecret"]: client["Properties"]
+        client["Properties"]["ClientName"]: client["Properties"]
         for client in identity.find_resources("AWS::Cognito::UserPoolClient").values()
     }
 
     identity.has_resource_properties(
-        "AWS::Cognito::UserPool", {"UserPoolTier": "ESSENTIALS", "MfaConfiguration": "OFF"}
+        "AWS::Cognito::UserPool",
+        {
+            "UserPoolTier": "ESSENTIALS",
+            "MfaConfiguration": "OFF",
+            "UsernameAttributes": ["email"],
+            "AliasAttributes": Match.absent(),
+            "LambdaConfig": {
+                "PreSignUp": Match.any_value(),
+                "PreTokenGenerationConfig": {"LambdaArn": Match.any_value(), "LambdaVersion": "V2_0"},
+            },
+        },
     )
-    assert clients[True]["CallbackURLs"] == ["https://cmv-dev-app.cmvplatform.example/auth/callback"]
-    assert clients[False]["CallbackURLs"] == ["cmvplatform://auth/callback"]
-    assert all("aws.cognito.signin.user.admin" not in client["AllowedOAuthScopes"] for client in clients.values())
-    assert all(client["EnableTokenRevocation"] for client in clients.values())
+    assert set(clients) == {"cmv-dev-member-web", "cmv-dev-member-mobile"}
+    assert all(client["GenerateSecret"] and client["EnableTokenRevocation"] for client in clients.values())
+    assert all(client["AllowedOAuthFlowsUserPoolClient"] is False for client in clients.values())
+    assert all("ALLOW_ADMIN_USER_PASSWORD_AUTH" in client["ExplicitAuthFlows"] for client in clients.values())
+    identity.resource_count_is("AWS::Cognito::UserPoolDomain", 0)
+
+
+def test_identity_stack_prod_excludes_synthetic_signup_trigger() -> None:
+    app = App(context={"aws:cdk:bundling-stacks": []})
+    settings = EnvironmentSettings.from_context(app, DeploymentEnvironment.PROD)
+
+    identity = Template.from_stack(IdentityStack(app, "cmv-prod-identity", settings))
+
+    identity.has_resource_properties(
+        "AWS::Cognito::UserPool",
+        {"LambdaConfig": {"PreSignUp": Match.absent(), "PreTokenGenerationConfig": Match.any_value()}},
+    )
+    identity.resource_count_is("AWS::Lambda::Function", 1)
+
+
+def test_identity_cutover_preparation_preserves_old_exports_and_keeps_direct_routes_disabled() -> None:
+    identity, app = _stacks(prepare_cutover=True)
+
+    assert {
+        "ExportsOutputRefUserPoolMobileClient046093C2693C6546",
+        "ExportsOutputRefUserPoolManagedLoginDomain9CBC2EF8CA9526F9",
+    } <= identity.to_json()["Outputs"].keys()
+    app.has_resource_properties(
+        "AWS::Lambda::Function",
+        {
+            "FunctionName": "cmv-dev-app-bff",
+            "Environment": {"Variables": {"IDENTITY_ENABLED": "false"}},
+        },
+    )
 
 
 def test_app_stack_dev_protects_mobile_routes_and_keeps_access_logs_free_of_integration_errors() -> None:
@@ -61,7 +107,19 @@ def test_app_stack_dev_protects_mobile_routes_and_keeps_access_logs_free_of_inte
     assert "integrationErrorMessage" not in stage["AccessLogSettings"]["Format"]
     assert json.loads(stage["AccessLogSettings"]["Format"])["requestId"] == "$context.requestId"
     assert routes["ANY /m/{proxy+}"]["AuthorizationType"] == "JWT"
-    assert routes["ANY /auth/{proxy+}"].get("AuthorizationType", "NONE") == "NONE"
+    assert routes["ANY /m/{proxy+}"]["AuthorizationScopes"] == ["cmv-api/mobile"]
+    assert routes["POST /m/auth/login"].get("AuthorizationType", "NONE") == "NONE"
+    assert "ANY /auth/{proxy+}" not in routes
+    assert {key for key in routes if key.startswith("POST /m/auth/")} == {
+        "POST /m/auth/confirm",
+        "POST /m/auth/forgot-password",
+        "POST /m/auth/login",
+        "POST /m/auth/logout",
+        "POST /m/auth/refresh",
+        "POST /m/auth/register",
+        "POST /m/auth/resend",
+        "POST /m/auth/reset-password",
+    }
     app.has_resource_properties(
         "AWS::Lambda::Function",
         {
