@@ -73,3 +73,9 @@ def test_bootstrap_boundary_limits_cloudformation_to_platform_stacks() -> None:
     assert '"NotAction": "cloudformation:*"' in boundary
     assert "stack/cmv-dev-*/*" in boundary
     assert "stack/CDKToolkit-cmvplat/*" in boundary
+
+
+def test_application_boundary_lets_stream_consumers_list_streams() -> None:
+    boundary = _policy(_template(), "cmv-platform-boundary")
+
+    assert '"Action": "dynamodb:ListStreams"' in boundary
