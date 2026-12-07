@@ -3,7 +3,7 @@ import { StyleSheet } from "react-native";
 export const memberStyles = StyleSheet.create({
   page: { flexGrow: 1, alignItems: "center", backgroundColor: "#101C29", paddingHorizontal: 24, paddingVertical: 32 },
   content: { width: "100%", maxWidth: 430, gap: 14 },
-  brand: { width: 190, height: 119, alignSelf: "center", marginBottom: 8 },
+  brand: { width: 190, height: 128, alignSelf: "center", marginBottom: 8 },
   title: { color: "#FBF6E9", fontSize: 26, fontWeight: "700" },
   label: { color: "#FBF6E9", fontSize: 15, fontWeight: "600" },
   text: { color: "#F2E8D2", fontSize: 16, lineHeight: 23 },
