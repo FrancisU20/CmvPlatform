@@ -13,6 +13,9 @@ EMAIL_PATTERN: Final = re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+")
 EMAIL_MAX_LENGTH: Final = 254
 PASSWORD_MAX_LENGTH: Final = 256
 MINIMUM_CREDENTIAL_LENGTH: Final = 12
+UPPERCASE_PATTERN: Final = re.compile(r"[A-Z]")
+DIGIT_PATTERN: Final = re.compile(r"[0-9]")
+SPACE: Final = " "
 CODE_LENGTH: Final = 6
 IDENTITY_MAX_BODY_LENGTH: Final = 4096
 EMAIL_FIELD: Final = "email"
@@ -63,8 +66,11 @@ def read_identity(operation: IdentityOperation, raw: str | None, content_type: s
     if not email.isascii() or not EMAIL_PATTERN.fullmatch(email):
         raise _invalid()
     password = _field(body, CREDENTIAL_FIELD, PASSWORD_MAX_LENGTH) if CREDENTIAL_FIELD in body else ""
-    if operation in {IdentityOperation.REGISTER, IdentityOperation.COMPLETE_RECOVERY} and (
-        len(password) < MINIMUM_CREDENTIAL_LENGTH
+    if operation in {IdentityOperation.REGISTER, IdentityOperation.COMPLETE_RECOVERY} and not (
+        len(password) >= MINIMUM_CREDENTIAL_LENGTH
+        and UPPERCASE_PATTERN.search(password)
+        and DIGIT_PATTERN.search(password)
+        and not (password.startswith(SPACE) or password.endswith(SPACE))
     ):
         raise _invalid()
     code = _field(body, CODE_FIELD, CODE_LENGTH) if CODE_FIELD in body else ""

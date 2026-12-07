@@ -4,6 +4,7 @@ import pytest
 from app_bff_doubles.bff_harness import ACCOUNT_ID, MOBILE_CLIENT_ID, BffHarness
 
 HEADERS = {"content-type": "application/json"}
+VALID_NEW_PASSWORD = "Synthetic123"
 
 
 @pytest.mark.parametrize("operation", ["register", "resend", "forgot-password"])
@@ -11,7 +12,7 @@ def test_identity_delivery_rejected_account_has_same_public_response(harness: Bf
     accepted: dict[str, str | bool] = {"email": "demo@cmvplatform.example"}
     rejected: dict[str, str | bool] = {"email": "rejected@cmvplatform.example"}
     if operation == "register":
-        fields: dict[str, str | bool] = {"ageConfirmed": True, "password": "synthetic-passphrase"}
+        fields: dict[str, str | bool] = {"ageConfirmed": True, "password": VALID_NEW_PASSWORD}
         accepted |= fields
         rejected |= fields
 
@@ -74,7 +75,7 @@ def test_identity_delivery_counts_canonical_email_across_origins(harness: BffHar
 
 @pytest.mark.parametrize(
     ("operation", "fields"),
-    [("confirm", {"code": "123456"}), ("reset-password", {"code": "123456", "password": "synthetic-passphrase"})],
+    [("confirm", {"code": "123456"}), ("reset-password", {"code": "123456", "password": VALID_NEW_PASSWORD})],
 )
 def test_identity_code_operation_reports_neutral_problem_when_rejected(
     harness: BffHarness, operation: str, fields: dict[str, str]
@@ -88,3 +89,46 @@ def test_identity_code_operation_reports_neutral_problem_when_rejected(
 
     assert response["statusCode"] == 401
     assert json.loads(str(response["body"]))["code"] == "LOGIN_REJECTED"
+
+
+@pytest.mark.parametrize(
+    ("operation", "password", "fields"),
+    [
+        ("register", "alllowercase1", {"ageConfirmed": True}),
+        ("reset-password", "NoDigitInPassword", {"code": "123456"}),
+        ("register", "A1" + "🥾" * 5, {"ageConfirmed": True}),
+        ("reset-password", "A1" + "x" * 255, {"code": "123456"}),
+        ("register", " " + VALID_NEW_PASSWORD, {"ageConfirmed": True}),
+        ("reset-password", VALID_NEW_PASSWORD + " ", {"code": "123456"}),
+    ],
+)
+def test_identity_weak_new_password_is_rejected_before_provider(
+    harness: BffHarness, operation: str, password: str, fields: dict[str, str | bool]
+) -> None:
+    harness.identity.unavailable = True
+    rejected = harness.call(
+        "POST",
+        f"/m/auth/{operation}",
+        headers=HEADERS,
+        body=json.dumps({"email": "demo@cmvplatform.example", "password": password, **fields}),
+    )
+
+    assert rejected["statusCode"] == 400
+    assert json.loads(str(rejected["body"]))["code"] == "REQUEST_INVALID"
+    assert password not in str(rejected["body"]) + harness.log.getvalue()
+
+
+@pytest.mark.parametrize("age_fields", [{}, {"ageConfirmed": False}, {"ageConfirmed": 1}])
+def test_identity_register_requires_explicit_boolean_age_confirmation(
+    harness: BffHarness, age_fields: dict[str, bool | int]
+) -> None:
+    harness.identity.unavailable = True
+    rejected = harness.call(
+        "POST",
+        "/m/auth/register",
+        headers=HEADERS,
+        body=json.dumps({"email": "demo@cmvplatform.example", "password": VALID_NEW_PASSWORD, **age_fields}),
+    )
+
+    assert rejected["statusCode"] == 400
+    assert json.loads(str(rejected["body"]))["code"] == "REQUEST_INVALID"
