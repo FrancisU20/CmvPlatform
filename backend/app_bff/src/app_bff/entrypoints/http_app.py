@@ -6,6 +6,7 @@ from app_bff.entrypoints.bff_services import BffServices
 from app_bff.entrypoints.error_routes import register_error_handlers
 from app_bff.entrypoints.request_middleware import request_middleware
 from app_bff.entrypoints.session_routes import register_session_routes
+from app_bff.entrypoints.tenant_routes import register_tenant_routes
 
 
 def build_http_app(services: BffServices, logger: StructuredLogger) -> APIGatewayHttpResolver:
@@ -13,5 +14,6 @@ def build_http_app(services: BffServices, logger: StructuredLogger) -> APIGatewa
     app.use([request_middleware(logger)])
     register_auth_routes(app, services)
     register_session_routes(app, services)
+    register_tenant_routes(app, services)
     register_error_handlers(app)
     return app

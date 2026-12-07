@@ -64,6 +64,7 @@ def test_execution_policy_bounds_new_roles_and_limits_dns_to_platform_records() 
     assert "AdministratorAccess" not in execution
     assert ":alarm:cmv-dev-*" in execution
     assert '"sns:*"' in execution
+    assert ":event-source-mapping:*" in execution
 
 
 def test_bootstrap_boundary_limits_cloudformation_to_platform_stacks() -> None:
@@ -72,3 +73,9 @@ def test_bootstrap_boundary_limits_cloudformation_to_platform_stacks() -> None:
     assert '"NotAction": "cloudformation:*"' in boundary
     assert "stack/cmv-dev-*/*" in boundary
     assert "stack/CDKToolkit-cmvplat/*" in boundary
+
+
+def test_application_boundary_lets_stream_consumers_list_streams() -> None:
+    boundary = _policy(_template(), "cmv-platform-boundary")
+
+    assert '"Action": "dynamodb:ListStreams"' in boundary

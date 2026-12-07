@@ -8,6 +8,7 @@ def boundary_statements(scope: AccessScope) -> list[iam.PolicyStatement]:
     pattern = scope.name_pattern
     return [
         iam.PolicyStatement(actions=["dynamodb:*"], resources=[scope.arn("dynamodb", "table", pattern)]),
+        iam.PolicyStatement(actions=["dynamodb:ListStreams"], resources=["*"]),
         iam.PolicyStatement(actions=["sqs:*"], resources=[scope.stack.format_arn(service="sqs", resource=pattern)]),
         iam.PolicyStatement(
             actions=["lambda:InvokeFunction"], resources=[scope.arn("lambda", "function", pattern, colon=True)]

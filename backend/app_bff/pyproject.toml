@@ -4,6 +4,7 @@ version = "0.1.0"
 requires-python = ">=3.14,<3.15"
 dependencies = [
     "cmv-observability",
+    "cmv-messaging",
     "aws-lambda-powertools>=3.40,<4",
     "boto3>=1.44,<2",
     "cryptography>=50.0.2,<51",

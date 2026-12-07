@@ -20,3 +20,6 @@ def test_data_stack_dev_creates_one_on_demand_table_per_module() -> None:
     ]
     assert all(item["BillingMode"] == "PAY_PER_REQUEST" for item in properties)
     assert all("PointInTimeRecoverySpecification" not in replica for item in properties for replica in item["Replicas"])
+    assert {
+        item["TableName"]: item.get("StreamSpecification") for item in properties if "StreamSpecification" in item
+    } == {"cmv-dev-organizations": {"StreamViewType": "NEW_IMAGE"}}

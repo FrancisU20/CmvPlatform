@@ -1,0 +1,2 @@
+class PeopleUnavailableError(Exception):
+    pass

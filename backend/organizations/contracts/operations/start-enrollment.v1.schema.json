@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cmvplatform:organizations:operation:start-enrollment:v1",
+  "title": "StartEnrollment",
+  "$ref": "#/$defs/request",
+  "examples": [
+    {
+      "tenantId": "6f1b8d0e-0000-4000-8000-000000000001",
+      "primarySiteId": "6f1b8d0e-0000-4000-8000-000000000011",
+      "givenName": "Persona",
+      "familyName": "Sintética"
+    }
+  ],
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "familyName",
+        "givenName",
+        "primarySiteId",
+        "tenantId"
+      ],
+      "properties": {
+        "tenantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "primarySiteId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "givenName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "familyName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enrollmentStatus",
+        "reasonCode",
+        "tenantId"
+      ],
+      "properties": {
+        "tenantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "enrollmentStatus": {
+          "enum": [
+            "InProgress",
+            "Completed",
+            "Rejected"
+          ]
+        },
+        "reasonCode": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "TENANT_NOT_ACCEPTING",
+            "PERSON_REJECTED",
+            null
+          ]
+        }
+      },
+      "examples": [
+        {
+          "tenantId": "6f1b8d0e-0000-4000-8000-000000000001",
+          "enrollmentStatus": "InProgress",
+          "reasonCode": null
+        }
+      ]
+    }
+  }
+}

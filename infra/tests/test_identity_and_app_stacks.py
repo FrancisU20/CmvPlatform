@@ -11,7 +11,6 @@ from cmv_infra.data_stack import DataStack
 from cmv_infra.deployment_environment import DeploymentEnvironment
 from cmv_infra.environment_settings import EnvironmentSettings
 from cmv_infra.identity_stack import IdentityStack
-from cmv_infra.module_table import ModuleTable
 
 SYNTHETIC_ZONE = "Z0000000000000EXAMPLE"
 
@@ -27,9 +26,7 @@ def _stacks(*, custom_domain: bool = False, alarm_email: str = "") -> tuple[Temp
     stack = AppStack(
         app,
         "cmv-dev-app",
-        AppStackInputs(
-            settings, data.tables[ModuleTable.APP_BFF], identity, certificates.custom_domain if certificates else None
-        ),
+        AppStackInputs(settings, data.tables, identity, certificates.custom_domain if certificates else None),
     )
     apply_boundary(stack)
     return Template.from_stack(identity), Template.from_stack(stack)
@@ -140,6 +137,54 @@ def test_app_stack_alerts_the_configured_email_on_api_server_errors() -> None:
     app.has_resource_properties(
         "AWS::SNS::Subscription",
         {"Protocol": "email", "Endpoint": "alerts@cmvplatform.example", "TopicArn": {"Ref": topic_id}},
+    )
+
+
+def _environment(template: Template, function_name: str) -> set[str]:
+    functions = template.find_resources("AWS::Lambda::Function", {"Properties": {"FunctionName": function_name}})
+    return {name for function in functions.values() for name in function["Properties"]["Environment"]["Variables"]}
+
+
+def test_app_stack_relays_the_enrollment_outbox_to_a_process_queue_with_dead_letters() -> None:
+    _, app = _stacks()
+
+    queues = {
+        queue["Properties"]["QueueName"]: queue["Properties"]
+        for queue in app.find_resources("AWS::SQS::Queue").values()
+    }
+    mappings = [mapping["Properties"] for mapping in app.find_resources("AWS::Lambda::EventSourceMapping").values()]
+    alarms = sorted(alarm["Properties"]["AlarmName"] for alarm in app.find_resources("AWS::CloudWatch::Alarm").values())
+    stream_mapping = next(mapping for mapping in mappings if "StartingPosition" in mapping)
+
+    assert sorted(queues) == [
+        "cmv-dev-organizations-process",
+        "cmv-dev-organizations-process-dlq",
+        "cmv-dev-organizations-relay-dlq",
+    ]
+    assert queues["cmv-dev-organizations-process"]["RedrivePolicy"]["maxReceiveCount"] == 5
+    assert all(mapping["FunctionResponseTypes"] == ["ReportBatchItemFailures"] for mapping in mappings)
+    assert json.loads(stream_mapping["FilterCriteria"]["Filters"][0]["Pattern"]) == {
+        "eventName": ["INSERT"],
+        "dynamodb": {"Keys": {"pk": {"S": [{"prefix": "OUTBOX#"}]}}},
+    }
+    assert "OnFailure" in stream_mapping["DestinationConfig"]
+    assert alarms == ["cmv-dev-api-5xx", "cmv-dev-organizations-process-dlq", "cmv-dev-organizations-relay-dlq"]
+    assert _environment(app, "cmv-dev-organizations-relay") == {
+        "ENVIRONMENT",
+        "POWERTOOLS_SERVICE_NAME",
+        "PROCESS_QUEUE_URL",
+    }
+    assert {"TABLE_NAME", "PEOPLE_PROCESS_FUNCTION"} <= _environment(app, "cmv-dev-organizations-process")
+    app.has_resource_properties(
+        "AWS::Lambda::Function",
+        {
+            "FunctionName": "cmv-dev-app-bff",
+            "Environment": {
+                "Variables": Match.object_like(
+                    {"ORGANIZATIONS_FUNCTION": Match.any_value(), "PEOPLE_FUNCTION": Match.any_value()}
+                )
+            },
+        },
     )
 
 

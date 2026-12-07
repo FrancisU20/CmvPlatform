@@ -62,7 +62,9 @@ jobs:
       - name: Synth and verify Lambda bundles
         run: |
           npm run synth -- -c "parentDomain=$PARENT_DOMAIN" -c "hostedZoneId=$HOSTED_ZONE_ID" -c "alarmEmail=$ALARM_EMAIL"
-          uv run python -m repo_tools.bundle_imports infra/cdk.out app_bff observability
+          uv run python -m repo_tools.bundle_imports infra/cdk.out app_bff observability messaging
+          uv run python -m repo_tools.bundle_imports infra/cdk.out organizations observability messaging
+          uv run python -m repo_tools.bundle_imports infra/cdk.out people observability messaging
 
       - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd
         with:

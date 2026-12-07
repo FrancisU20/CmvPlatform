@@ -9,7 +9,6 @@ from cmv_infra.deploy_access_stack import ACCESS_STACK_NAME, BOUNDARY_POLICY_NAM
 from cmv_infra.deployment_environment import DeploymentEnvironment
 from cmv_infra.environment_settings import EnvironmentSettings
 from cmv_infra.identity_stack import IdentityStack
-from cmv_infra.module_table import ModuleTable
 from cmv_infra.resource_name import resource_name
 
 
@@ -36,7 +35,7 @@ def main() -> None:
         resource_name(environment, "app"),
         AppStackInputs(
             settings=settings,
-            table=data.tables[ModuleTable.APP_BFF],
+            tables=data.tables,
             identity=identity,
             custom_domain=certificates.custom_domain if certificates else None,
         ),

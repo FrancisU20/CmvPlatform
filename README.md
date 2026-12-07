@@ -38,8 +38,11 @@ DEV vive por ahora en la cuenta AWS de Codelabs (`945849363651`, us-east-1), sin
 3. `cdk bootstrap --qualifier cmvplat --cloudformation-execution-policies arn:aws:iam::<cuenta>:policy/cmv-platform-cfn-execution --custom-permissions-boundary cmv-platform-bootstrap-boundary --apply-permissions-boundary-to-all-roles`. El boundary impide que los roles del bootstrap operen stacks ajenos, que conservan sus propios roles de servicio, y luego `cdk deploy cmv-dev-certificates` con el mismo contexto.
 4. Crear el parámetro de claves de sesión (ver Configuración).
 5. Definir las variables del repositorio `CMV_PARENT_DOMAIN`, `CMV_HOSTED_ZONE_ID` y `CMV_ALARM_EMAIL` y desplegar con el workflow manual `Deploy` desde `master`; sin ellas, o con un stack desconocido, el workflow se detiene antes del synth.
+6. Cargar los tenants sintéticos de DEV a través del caso de uso `ProvisionTenant`: `uv run python -m organizations.adapters.simulated.seed_synthetic_tenants --table cmv-dev-organizations --region us-east-1`. El comando rechaza cualquier tabla que no sea la de Organizations en DEV y se puede repetir.
 
 El rol de ejecución solo administra recursos `cmv-dev-*`, registros `cmv-*` de la zona y roles que lleven el boundary; niega cambios sobre distribuciones, pools de Cognito y certificados sin la etiqueta `Project=CmvPlatform`. API Gateway queda abierto a nivel de servicio. Los roles de la app llevan siempre el boundary.
+
+Volver atrás un cambio que agrega exportaciones de `cmv-dev-data` (E2a exporta las tablas de Organizations y People y el stream) exige dos pasos con el workflow `Deploy` del commit anterior: primero solo `cmv-dev-app`, que deja de importarlas, y después `cmv-dev-data`. En el orden por defecto CloudFormation no borra exportaciones en uso y el rollback se detiene en `cmv-dev-data`.
 
 Cambiar `parentDomain` reemplaza los certificados, que `cmv-dev-app` importa por referencia fuerte: primero se despliega `cmv-dev-app` sin dominio (sin `hostedZoneId`), luego `cmv-dev-certificates` y al final `cmv-dev-app` con el dominio nuevo. Para retirar todo, `cmv-dev-app` se borra antes que `cmv-dev-certificates`; el pool de Cognito, las tablas y el bucket web se conservan (`RETAIN`).
 
