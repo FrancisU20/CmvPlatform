@@ -5,6 +5,7 @@ from cmv_infra.api_alarms import ApiAlarms
 from cmv_infra.app_stack_inputs import AppStackInputs
 from cmv_infra.bff_dependencies import BffDependencies
 from cmv_infra.bff_function import BffFunction
+from cmv_infra.deployment_environment import DeploymentEnvironment
 from cmv_infra.http_api import HttpApi
 from cmv_infra.module_table import ModuleTable
 from cmv_infra.tenancy_modules import TenancyModules
@@ -35,7 +36,8 @@ class AppStack(Stack):
         )
         api = HttpApi(self, "HttpApi", settings, bff.function, inputs.identity)
         api.map_domain(settings, inputs.custom_domain)
-        alarms.watch_server_errors(api.api)
+        if settings.environment == DeploymentEnvironment.PROD:
+            alarms.watch_server_errors(api.api)
         web = WebDistribution(
             self, "Web", WebDistributionInputs(settings, api.api, inputs.custom_domain, edge_origin_proof)
         )

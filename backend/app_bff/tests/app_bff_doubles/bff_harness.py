@@ -46,7 +46,7 @@ from app_bff_doubles.fake_mobile_token_verifier import FakeMobileTokenVerifier
 from app_bff_doubles.module_world import ORGANIZATIONS_FUNCTION, PEOPLE_FUNCTION, ModuleWorld, build_module_world
 from app_bff_doubles.mutable_clock import MutableClock
 
-APP_ORIGIN = "https://cmv-dev-app.cmvplatform.example"
+APP_ORIGIN = "https://app-dev.cmvplatform.example"
 MOBILE_CLIENT_ID = "synthetic-mobile-client"
 ACCOUNT_ID = "6f1b8d0e-0000-4000-8000-000000000031"
 EDGE_PROOF = "synthetic-edge-proof"
