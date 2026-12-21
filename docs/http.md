@@ -62,7 +62,7 @@ Invitar por cédula responde siempre 201 con la invitación `Pending`, exista o 
 - En móvil, la app llama a las rutas específicas `POST /m/auth/*`. `/m/auth/login` y `/m/auth/refresh` devuelven un JWT de acceso con alcance `cmv-api/mobile` y una credencial opaca de renovación. Ambos se guardan en SecureStore. Las demás rutas móviles requieren el JWT.
 - Registro, reenvío y solicitud de recuperación devuelven 204 con resultado neutro. El BFF aplica contadores HMAC por correo canónico y dirección de origen antes de llamar a Cognito. Las credenciales, códigos y tokens quedan fuera de logs, trazas y errores. La confirmación automática se limita al dominio sintético en DEV.
 - Registro y restablecimiento requieren entre 12 y 256 caracteres Unicode, al menos una mayúscula A–Z y un dígito 0–9. Se admiten espacios entre caracteres. El BFF devuelve `400 REQUEST_INVALID` al recibir una contraseña nueva fuera de esa política. El registro requiere que la persona confirme los 13 años con `ageConfirmed: true`.
-- `POST /web/session/logout` expira la cookie web. `POST /m/auth/logout` revoca la familia de la sesión móvil. Los endpoints de E1 `/auth/login`, `/auth/callback` y `/auth/logout` se retiran en DEV y el usuario vuelve a iniciar sesión.
+- `POST /web/session/logout` expira la cookie web. `POST /m/auth/logout` revoca la familia de la sesión móvil. Los endpoints de E1 `/auth/login`, `/auth/callback` y `/auth/logout` ya no existen.
 - Cerrar sesión en todos los dispositivos guarda `revokedBefore` por cuenta. El BFF rechaza con 401 la sesión web creada antes y el token móvil emitido antes, aunque el autorizador todavía lo acepte. El BFF usa el instante de autenticación original para que renovar un token no reactive la sesión.
 
 ## Errores
