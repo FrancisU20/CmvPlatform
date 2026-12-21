@@ -3,10 +3,8 @@ from dataclasses import dataclass
 from constructs import Construct
 
 from cmv_infra.deployment_environment import DeploymentEnvironment
-from cmv_infra.resource_name import resource_name
 
 HOSTED_ZONE_CONTEXT = "hostedZoneId"
-COGNITO_DOMAIN_CONTEXT = "cognitoDomainPrefix"
 PARENT_DOMAIN_CONTEXT = "parentDomain"
 GITHUB_REPOSITORY_CONTEXT = "githubRepository"
 ALARM_EMAIL_CONTEXT = "alarmEmail"
@@ -23,7 +21,6 @@ class EnvironmentSettings:
     parent_domain: str
     app_host: str
     api_host: str
-    cognito_domain_prefix: str
     hosted_zone_id: str | None
     github_repository: str | None
     alarm_email: str | None = None
@@ -47,7 +44,6 @@ class EnvironmentSettings:
             parent_domain=parent_domain,
             app_host=f"app-{environment}.{parent_domain}",
             api_host=f"api-{environment}.{parent_domain}",
-            cognito_domain_prefix=context(COGNITO_DOMAIN_CONTEXT) or resource_name(environment, "platform"),
             hosted_zone_id=context(HOSTED_ZONE_CONTEXT),
             github_repository=context(GITHUB_REPOSITORY_CONTEXT),
             alarm_email=context(ALARM_EMAIL_CONTEXT) or None,

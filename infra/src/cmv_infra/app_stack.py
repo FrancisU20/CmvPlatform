@@ -43,7 +43,6 @@ class AppStack(Stack):
         )
         if inputs.custom_domain is not None:
             api.wait_for(web.distribution)
-        CfnOutput(self, "IdentityCutoverPrepared", value=inputs.identity.cutover_marker)
         CfnOutput(self, "DistributionDomain", value=web.distribution.distribution_domain_name)
         CfnOutput(self, "DistributionId", value=web.distribution.distribution_id)
         CfnOutput(self, "WebBucket", value=web.bucket.bucket_name)
