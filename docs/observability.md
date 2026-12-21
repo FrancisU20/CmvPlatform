@@ -23,7 +23,7 @@ No se usan identificadores enviados por el cliente. En E1 se verifica en DEV qu�
 
 ## Métricas y alarmas
 
-Solo métricas nativas de Lambda, API Gateway y SQS, dentro de la cuota gratuita de alarmas, que se verifica antes de activarlas:
+Solo métricas nativas de Lambda, API Gateway y SQS, y cada alarma se justifica por el fallo que detecta. La cuota gratuita es de toda la organización de AWS, así que una alarma puede costar 0,10 USD al mes:
 
 1. Mensajes en la DLQ del correo.
 2. Mensajes en la DLQ del relay de cada módulo con outbox (`cmv-{ambiente}-organizations-relay-dlq` desde E2a).
@@ -38,7 +38,7 @@ Las alarmas de DLQ avisan con al menos un mensaje visible. Recuperación despué
 - DLQ del relay (`organizations-relay-dlq`): recibe los lotes del stream que fallaron 10 veces. Solo guarda el shard y el rango de secuencias, no el mensaje, y el stream retiene 24 horas. El evento sigue en el ítem `OUTBOX#` de la tabla durante 7 días: se reenvía su atributo `message` a `organizations-process`. El gestor ignora las altas cerradas o de otro proceso, así que reenviar de más es seguro.
 - Un alta que nadie recupera vence a los 30 días junto con los nombres, y la cuenta puede volver a inscribirse.
 
-Sin métricas personalizadas, dashboards ni colas creadas solo para una alarma. Las alarmas avisan por el tema SNS `cmv-{ambiente}-alarms`, con suscripción de correo tomada del contexto `alarmEmail`. La alarma de `5xx` de la API (`cmv-{ambiente}-api-5xx`, al menos un error en 5 minutos) está activa desde la etapa D; las de colas y DLQ se agregan con cada cola. En E2a hay tres alarmas activas.
+Sin métricas personalizadas, dashboards ni colas creadas solo para una alarma. Las alarmas avisan por el tema SNS `cmv-{ambiente}-alarms`, con suscripción de correo tomada del contexto `alarmEmail`. La alarma de `5xx` de la API (`cmv-{ambiente}-api-5xx`, al menos un error en 5 minutos) se crea solo en producción: en DEV el error lo ve quien prueba y queda en los logs. Las de colas y DLQ se agregan con cada cola, porque esos fallos son asíncronos y no se ven en la app. DEV tiene dos alarmas activas.
 
 ## Trazas
 

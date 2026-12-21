@@ -45,8 +45,8 @@ class EnvironmentSettings:
         return cls(
             environment=environment,
             parent_domain=parent_domain,
-            app_host=f"{resource_name(environment, 'app')}.{parent_domain}",
-            api_host=f"{resource_name(environment, 'api')}.{parent_domain}",
+            app_host=f"app-{environment}.{parent_domain}",
+            api_host=f"api-{environment}.{parent_domain}",
             cognito_domain_prefix=context(COGNITO_DOMAIN_CONTEXT) or resource_name(environment, "platform"),
             hosted_zone_id=context(HOSTED_ZONE_CONTEXT),
             github_repository=context(GITHUB_REPOSITORY_CONTEXT),
