@@ -95,5 +95,5 @@ def build_services(settings: BffSettings) -> BffServices:
         web_caller=WebCaller(authenticator, guard),
         resolve_context=resolver,
         tenant_operations=InvokeTenantOperation(modules, resolver, limiter, clock),
-        direct_identity=direct if settings.identity_enabled else None,
+        direct_identity=direct,
     )

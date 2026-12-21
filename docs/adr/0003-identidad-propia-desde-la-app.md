@@ -22,6 +22,8 @@ La síntesis y el preflight de DEV confirmaron un pool Essentials con `UsernameA
 
 ## Corte y reversión
 
+Concluido y retirado por el ADR 0004. Esta sección queda como registro de lo que se hizo.
+
 Preparar y verificar localmente la infraestructura y las rutas. En DEV, mantener cerrado el flujo nuevo mientras el cliente móvil público de E1 y su dominio estén disponibles. Migrar primero las referencias entre stacks, retirar el acceso OAuth y verificar el cliente móvil nuevo antes de habilitar el registro. Las pruebas de activación verifican también el registro concurrente con variantes del mismo correo y el rechazo de tokens de E1.
 
 Para revertir, el workflow de `master` pausa AppStack de E2b y comprueba por HTTPS el cierre de sus rutas de identidad. Después aplica un puente que conserva el cliente móvil directo y restablece los exports requeridos por E1 con OAuth cerrado. Restaura AppStack de E1 antes de restaurar IdentityStack de E1, liberando el import directo antes de retirarlo. El SHA de E1 se fija en el workflow. El pool se conserva, OAuth se habilita al final y el autorregistro E1 queda cerrado para limitar DEV a datos sintéticos.

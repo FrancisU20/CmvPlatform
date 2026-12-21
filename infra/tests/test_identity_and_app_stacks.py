@@ -20,14 +20,10 @@ def _stacks(
     environment: DeploymentEnvironment = DeploymentEnvironment.DEV,
     custom_domain: bool = False,
     alarm_email: str = "",
-    prepare_cutover: bool = False,
-    pause_cutover: bool = False,
 ) -> tuple[Template, Template]:
     context: dict[str, object] = {
         "aws:cdk:bundling-stacks": [],
         "alarmEmail": alarm_email,
-        "prepareIdentityCutover": prepare_cutover,
-        "pauseIdentityCutover": pause_cutover,
     }
     domain = {"hostedZoneId": SYNTHETIC_ZONE, "parentDomain": "cmvplatform.example"}
     app = App(context=context | domain if custom_domain else context)
@@ -83,34 +79,6 @@ def test_identity_stack_prod_excludes_synthetic_signup_trigger() -> None:
         {"LambdaConfig": {"PreSignUp": Match.absent(), "PreTokenGenerationConfig": Match.any_value()}},
     )
     identity.resource_count_is("AWS::Lambda::Function", 1)
-
-
-def test_identity_cutover_preparation_preserves_old_exports_and_keeps_direct_routes_disabled() -> None:
-    identity, app = _stacks(prepare_cutover=True)
-
-    assert {
-        "ExportsOutputRefUserPoolMobileClient046093C2693C6546",
-        "ExportsOutputRefUserPoolManagedLoginDomain9CBC2EF8CA9526F9",
-    } <= identity.to_json()["Outputs"].keys()
-    app.has_resource_properties(
-        "AWS::Lambda::Function",
-        {
-            "FunctionName": "cmv-dev-app-bff",
-            "Environment": {"Variables": {"IDENTITY_ENABLED": "false"}},
-        },
-    )
-
-
-def test_identity_cutover_pause_closes_direct_routes_without_changing_identity_stack() -> None:
-    active_identity, _ = _stacks()
-    paused_identity, paused_app = _stacks(pause_cutover=True)
-
-    assert paused_identity.to_json() == active_identity.to_json()
-    assert paused_app.to_json()["Outputs"]["IdentityCutoverPrepared"]["Value"] == "paused"
-    paused_app.has_resource_properties(
-        "AWS::Lambda::Function",
-        {"FunctionName": "cmv-dev-app-bff", "Environment": {"Variables": {"IDENTITY_ENABLED": "false"}}},
-    )
 
 
 def test_app_stack_dev_protects_mobile_routes_and_keeps_access_logs_free_of_integration_errors() -> None:

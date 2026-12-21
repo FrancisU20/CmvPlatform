@@ -21,4 +21,4 @@ class BffServices:
     web_caller: WebCaller
     resolve_context: ResolveRequestContext
     tenant_operations: InvokeTenantOperation
-    direct_identity: DirectIdentityServices | None
+    direct_identity: DirectIdentityServices
