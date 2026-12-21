@@ -184,7 +184,7 @@ def _edge_statements(scope: AccessScope) -> list[iam.PolicyStatement]:
 def _dns_statements(scope: AccessScope) -> list[iam.PolicyStatement]:
     partition = scope.stack.partition
     zone = f"arn:{partition}:route53:::hostedzone/{scope.hosted_zone_id}"
-    domain = scope.settings.parent_domain
+    hosts = (scope.settings.app_host, scope.settings.api_host)
     return [
         iam.PolicyStatement(
             actions=["route53:ChangeResourceRecordSets"],
@@ -192,8 +192,8 @@ def _dns_statements(scope: AccessScope) -> list[iam.PolicyStatement]:
             conditions={
                 "ForAllValues:StringLike": {
                     "route53:ChangeResourceRecordSetsNormalizedRecordNames": [
-                        f"{scope.name_pattern}.{domain}",
-                        f"_*.{scope.name_pattern}.{domain}",
+                        *hosts,
+                        *(f"_*.{host}" for host in hosts),
                     ]
                 }
             },

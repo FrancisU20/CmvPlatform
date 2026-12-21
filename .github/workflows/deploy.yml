@@ -28,7 +28,7 @@ permissions:
 
 env:
   AWS_REGION: us-east-1
-  DEPLOY_ROLE: arn:aws:iam::945849363651:role/cmv-platform-deploy
+  DEPLOY_ROLE: arn:aws:iam::${{ vars.CMV_DEPLOY_ACCOUNT_ID }}:role/cmv-platform-deploy
   CDK_DISABLE_CLI_TELEMETRY: "true"
   EXPO_NO_TELEMETRY: "1"
   E1_REVISION: c0ec11f6380521d4f07b52b4629d2847cc045758
@@ -44,6 +44,7 @@ jobs:
       id-token: write
     env:
       STACKS: ${{ inputs.stacks }}
+      DEPLOY_ACCOUNT_ID: ${{ vars.CMV_DEPLOY_ACCOUNT_ID }}
       PARENT_DOMAIN: ${{ vars.CMV_PARENT_DOMAIN }}
       HOSTED_ZONE_ID: ${{ vars.CMV_HOSTED_ZONE_ID }}
       ALARM_EMAIL: ${{ vars.CMV_ALARM_EMAIL }}
@@ -77,8 +78,9 @@ jobs:
           uv sync --all-packages --locked
           npm ci
 
-      - name: Require domain and alarm configuration and known stacks
+      - name: Require account, domain and alarm configuration and known stacks
         run: |
+          [[ "$DEPLOY_ACCOUNT_ID" =~ ^[0-9]{12}$ ]]
           test -n "$PARENT_DOMAIN"
           test -n "$HOSTED_ZONE_ID"
           test -n "$ALARM_EMAIL"
@@ -132,7 +134,7 @@ jobs:
         id: cutover
         if: inputs.identity_recovery != 'none' || contains(inputs.stacks, 'cmv-dev-identity') || contains(inputs.stacks, 'cmv-dev-app')
         run: |
-          marker="$(aws cloudformation describe-stacks --stack-name cmv-dev-app --query 'Stacks[0].Outputs[?OutputKey==`IdentityCutoverPrepared`].OutputValue | [0]' --output text)"
+          marker="$(bash infra/deploy/read-cutover-marker.sh)"
           phase="$RECOVERY"
           if [[ "$RECOVERY" == none ]]; then
             phase=activate

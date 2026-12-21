@@ -58,7 +58,10 @@ def test_execution_policy_bounds_new_roles_and_limits_dns_to_platform_records() 
     execution = _policy(_template(), "cmv-platform-cfn-execution")
 
     assert '"iam:PermissionsBoundary"' in execution
-    assert '"cmv-dev-*.cmvplatform.example", "_*.cmv-dev-*.cmvplatform.example"' in execution
+    assert (
+        '["app-dev.cmvplatform.example", "api-dev.cmvplatform.example",'
+        ' "_*.app-dev.cmvplatform.example", "_*.api-dev.cmvplatform.example"]'
+    ) in execution
     assert f"hostedzone/{SYNTHETIC_ZONE}" in execution
     assert '"Effect": "Deny"' in execution
     assert "AdministratorAccess" not in execution

@@ -1,7 +1,7 @@
 # ADR 0001: Acceso de despliegue acotado en una cuenta AWS compartida
 
 ## Estado
-Aceptada
+Aceptada. El ADR 0004 actualiza el contexto: DEV ya no comparte cuenta y se conservan los controles.
 
 ## Contexto
 DEV comparte la cuenta AWS con otras cargas que tienen su propio bootstrap de CDK y cuyos stacks conservan roles de servicio con permisos de administrador. El bootstrap por defecto de CDK da `AdministratorAccess` al rol de ejecución de CloudFormation y permite al rol de despliegue operar cualquier stack de la cuenta. Con eso, un commit en `master` podría modificar o borrar recursos de otras cargas, o usar los roles de servicio de sus stacks.

@@ -16,7 +16,12 @@ SYNTHETIC_ZONE = "Z0000000000000EXAMPLE"
 
 
 def _stacks(
-    *, custom_domain: bool = False, alarm_email: str = "", prepare_cutover: bool = False, pause_cutover: bool = False
+    *,
+    environment: DeploymentEnvironment = DeploymentEnvironment.DEV,
+    custom_domain: bool = False,
+    alarm_email: str = "",
+    prepare_cutover: bool = False,
+    pause_cutover: bool = False,
 ) -> tuple[Template, Template]:
     context: dict[str, object] = {
         "aws:cdk:bundling-stacks": [],
@@ -26,9 +31,9 @@ def _stacks(
     }
     domain = {"hostedZoneId": SYNTHETIC_ZONE, "parentDomain": "cmvplatform.example"}
     app = App(context=context | domain if custom_domain else context)
-    settings = EnvironmentSettings.from_context(app, DeploymentEnvironment.DEV)
+    settings = EnvironmentSettings.from_context(app, environment)
     certificates = CertificateStack(app, "cmv-dev-certificates", settings, SYNTHETIC_ZONE) if custom_domain else None
-    data = DataStack(app, "cmv-dev-data", DeploymentEnvironment.DEV)
+    data = DataStack(app, "cmv-dev-data", environment)
     identity = IdentityStack(app, "cmv-dev-identity", settings)
     stack = AppStack(
         app,
@@ -161,9 +166,9 @@ def test_app_stack_with_custom_domain_serves_both_hosts_through_alias_records_an
 
     app.has_resource_properties(
         "AWS::CloudFront::Distribution",
-        {"DistributionConfig": Match.object_like({"Aliases": ["cmv-dev-app.cmvplatform.example"]})},
+        {"DistributionConfig": Match.object_like({"Aliases": ["app-dev.cmvplatform.example"]})},
     )
-    app.has_resource_properties("AWS::ApiGatewayV2::DomainName", {"DomainName": "cmv-dev-api.cmvplatform.example"})
+    app.has_resource_properties("AWS::ApiGatewayV2::DomainName", {"DomainName": "api-dev.cmvplatform.example"})
     api = next(iter(app.find_resources("AWS::ApiGatewayV2::Api").values()))
     distribution_id = next(iter(app.find_resources("AWS::CloudFront::Distribution")))
     bucket_policy = next(iter(app.find_resources("AWS::S3::BucketPolicy").values()))
@@ -174,28 +179,28 @@ def test_app_stack_with_custom_domain_serves_both_hosts_through_alias_records_an
         "AWS::CloudFront::Distribution",
         {
             "DistributionConfig": Match.object_like(
-                {"Origins": Match.array_with([Match.object_like({"DomainName": "cmv-dev-api.cmvplatform.example"})])}
+                {"Origins": Match.array_with([Match.object_like({"DomainName": "api-dev.cmvplatform.example"})])}
             )
         },
     )
     assert sorted((record["Name"], record["Type"]) for record in records) == [
-        ("cmv-dev-api.cmvplatform.example.", "A"),
-        ("cmv-dev-app.cmvplatform.example.", "A"),
-        ("cmv-dev-app.cmvplatform.example.", "AAAA"),
+        ("api-dev.cmvplatform.example.", "A"),
+        ("app-dev.cmvplatform.example.", "A"),
+        ("app-dev.cmvplatform.example.", "AAAA"),
     ]
     assert all(record["HostedZoneId"] == SYNTHETIC_ZONE for record in records)
     assert all("cmv-platform-boundary" in json.dumps(role["Properties"]["PermissionsBoundary"]) for role in roles)
 
 
-def test_app_stack_alerts_the_configured_email_on_api_server_errors() -> None:
-    _, app = _stacks(alarm_email="alerts@cmvplatform.example")
+def test_app_stack_alerts_the_configured_email_on_api_server_errors_in_production() -> None:
+    _, app = _stacks(environment=DeploymentEnvironment.PROD, alarm_email="alerts@cmvplatform.example")
 
-    topic_id = next(iter(app.find_resources("AWS::SNS::Topic", {"Properties": {"TopicName": "cmv-dev-alarms"}})))
+    topic_id = next(iter(app.find_resources("AWS::SNS::Topic", {"Properties": {"TopicName": "cmv-prod-alarms"}})))
 
     app.has_resource_properties(
         "AWS::CloudWatch::Alarm",
         {
-            "AlarmName": "cmv-dev-api-5xx",
+            "AlarmName": "cmv-prod-api-5xx",
             "MetricName": "5xx",
             "Statistic": "Sum",
             "Period": 300,
@@ -239,7 +244,7 @@ def test_app_stack_relays_the_enrollment_outbox_to_a_process_queue_with_dead_let
         "dynamodb": {"Keys": {"pk": {"S": [{"prefix": "OUTBOX#"}]}}},
     }
     assert "OnFailure" in stream_mapping["DestinationConfig"]
-    assert alarms == ["cmv-dev-api-5xx", "cmv-dev-organizations-process-dlq", "cmv-dev-organizations-relay-dlq"]
+    assert alarms == ["cmv-dev-organizations-process-dlq", "cmv-dev-organizations-relay-dlq"]
     assert _environment(app, "cmv-dev-organizations-relay") == {
         "ENVIRONMENT",
         "POWERTOOLS_SERVICE_NAME",
