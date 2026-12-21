@@ -14,9 +14,8 @@ def build_http_app(services: BffServices, logger: StructuredLogger) -> APIGatewa
     app = APIGatewayHttpResolver()
     app.use([request_middleware(logger)])
     register_auth_routes(app, services)
-    if services.direct_identity is not None:
-        register_direct_web_routes(app, services.direct_identity)
-        register_direct_mobile_routes(app, services.direct_identity)
+    register_direct_web_routes(app, services.direct_identity)
+    register_direct_mobile_routes(app, services.direct_identity)
     register_session_routes(app, services)
     register_tenant_routes(app, services)
     register_error_handlers(app)

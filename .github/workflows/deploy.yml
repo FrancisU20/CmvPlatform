@@ -8,17 +8,6 @@ on:
         required: true
         default: cmv-dev-data cmv-dev-identity cmv-dev-app
         type: string
-      prepare_identity_cutover:
-        description: Preserve E1 exports and keep new credential routes disabled during the DEV identity cutover
-        required: true
-        default: false
-        type: boolean
-      identity_recovery:
-        description: Pause direct identity or restore E1 after a pause
-        required: true
-        default: none
-        type: choice
-        options: [none, pause, restore]
 
 concurrency:
   group: deploy-dev
@@ -31,7 +20,6 @@ env:
   DEPLOY_ROLE: arn:aws:iam::${{ vars.CMV_DEPLOY_ACCOUNT_ID }}:role/cmv-platform-deploy
   CDK_DISABLE_CLI_TELEMETRY: "true"
   EXPO_NO_TELEMETRY: "1"
-  E1_REVISION: c0ec11f6380521d4f07b52b4629d2847cc045758
 
 jobs:
   deploy:
@@ -48,20 +36,10 @@ jobs:
       PARENT_DOMAIN: ${{ vars.CMV_PARENT_DOMAIN }}
       HOSTED_ZONE_ID: ${{ vars.CMV_HOSTED_ZONE_ID }}
       ALARM_EMAIL: ${{ vars.CMV_ALARM_EMAIL }}
-      PREPARE_IDENTITY_CUTOVER: ${{ inputs.prepare_identity_cutover }}
       EDGE_ORIGIN_PROOF: ${{ secrets.CMV_EDGE_ORIGIN_PROOF }}
-      RECOVERY: ${{ inputs.identity_recovery }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          persist-credentials: false
-
-      - name: Check out E1 recovery source
-        if: inputs.identity_recovery == 'restore'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ env.E1_REVISION }}
-          path: rollback-e1
           persist-credentials: false
 
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
@@ -85,44 +63,16 @@ jobs:
           test -n "$HOSTED_ZONE_ID"
           test -n "$ALARM_EMAIL"
           printf '%s' "$STACKS" | grep -Eqx 'cmv-dev-(data|identity|app)( cmv-dev-(data|identity|app))*'
-          if [[ "$STACKS" == *cmv-dev-app* && "$RECOVERY" != restore ]]; then
+          if [[ "$STACKS" == *cmv-dev-app* ]]; then
             [[ "$EDGE_ORIGIN_PROOF" =~ ^[a-zA-Z0-9_-]{43,128}$ ]]
-          fi
-          if [[ "$PREPARE_IDENTITY_CUTOVER" == true ]]; then
-            [[ "$RECOVERY" == none && "$STACKS" == *cmv-dev-identity* && "$STACKS" == *cmv-dev-app* ]]
           fi
 
       - name: Synth and verify Lambda bundles
         run: |
-          prepare="$PREPARE_IDENTITY_CUTOVER"
-          pause=false
-          if [[ "$RECOVERY" == restore ]]; then prepare=true; fi
-          if [[ "$RECOVERY" == pause ]]; then pause=true; fi
-          npm run synth -- -c "parentDomain=$PARENT_DOMAIN" -c "hostedZoneId=$HOSTED_ZONE_ID" -c "alarmEmail=$ALARM_EMAIL" -c "prepareIdentityCutover=$prepare" -c "pauseIdentityCutover=$pause"
+          npm run synth -- -c "parentDomain=$PARENT_DOMAIN" -c "hostedZoneId=$HOSTED_ZONE_ID" -c "alarmEmail=$ALARM_EMAIL"
           uv run python -m repo_tools.bundle_imports infra/cdk.out app_bff observability messaging
           uv run python -m repo_tools.bundle_imports infra/cdk.out organizations observability messaging
           uv run python -m repo_tools.bundle_imports infra/cdk.out people observability messaging
-
-      - name: Synth E1 recovery stacks
-        if: inputs.identity_recovery == 'restore'
-        working-directory: rollback-e1
-        run: |
-          uv sync --all-packages --locked
-          npm ci
-          uv run python - <<'PY'
-          from pathlib import Path
-
-          identity = Path("infra/src/cmv_infra/identity_stack.py")
-          source = identity.read_text()
-          enabled = "self_sign_up_enabled=True,"
-          if source.count(enabled) != 1:
-              raise SystemExit("Expected one E1 signup setting")
-          identity.write_text(source.replace(enabled, "self_sign_up_enabled=False,"))
-          PY
-          npm run synth -- -c "parentDomain=$PARENT_DOMAIN" -c "hostedZoneId=$HOSTED_ZONE_ID" -c "alarmEmail=$ALARM_EMAIL"
-          uv run python -m repo_tools.bundle_imports infra/cdk.out app_bff observability messaging
-          template="infra/cdk.out/cmv-dev-identity.template.json"
-          jq -e '.Resources.UserPool6BA7E5F2.Properties.AdminCreateUserConfig.AllowAdminCreateUserOnly == true' "$template" >/dev/null
 
       - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd
         with:
@@ -130,39 +80,7 @@ jobs:
           role-session-name: cmv-platform-${{ github.run_id }}
           aws-region: ${{ env.AWS_REGION }}
 
-      - name: Verify identity cutover phase
-        id: cutover
-        if: inputs.identity_recovery != 'none' || contains(inputs.stacks, 'cmv-dev-identity') || contains(inputs.stacks, 'cmv-dev-app')
-        run: |
-          marker="$(bash infra/deploy/read-cutover-marker.sh)"
-          phase="$RECOVERY"
-          if [[ "$RECOVERY" == none ]]; then
-            phase=activate
-            if [[ "$PREPARE_IDENTITY_CUTOVER" == true ]]; then phase=prepare; fi
-          fi
-          bash infra/deploy/verify-identity-phase.sh "$phase" "$marker" "$STACKS"
-          printf 'marker=%s\n' "$marker" >> "$GITHUB_OUTPUT"
-
-      - name: Restore E1 in dependency order
-        if: inputs.identity_recovery == 'restore'
-        env:
-          CUTOVER_MARKER: ${{ steps.cutover.outputs.marker }}
-        run: |
-          web_host="https://cmv-dev-app.$PARENT_DOMAIN"
-          api_host="https://cmv-dev-api.$PARENT_DOMAIN"
-          web_status="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$web_host/web/auth/bootstrap")"
-          mobile_status="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 -X POST "$api_host/m/auth/login")"
-          [[ "$web_status" == 404 && ( "$mobile_status" == 404 || "$mobile_status" == 401 ) ]]
-          if [[ "$CUTOVER_MARKER" == paused ]]; then
-            (cd infra && npx cdk deploy cmv-dev-identity --app cdk.out --exclusively --require-approval never)
-            (cd rollback-e1/infra && npx cdk deploy cmv-dev-app --app cdk.out --exclusively --require-approval never)
-          fi
-          (cd rollback-e1/infra && npx cdk deploy cmv-dev-identity --app cdk.out --exclusively --require-approval never)
-          login_status="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$web_host/auth/login")"
-          [[ "$login_status" == 302 ]]
-
       - name: CDK deploy
-        if: inputs.identity_recovery != 'restore'
         working-directory: infra
         run: |
           deploy_parameters=()
@@ -174,8 +92,7 @@ jobs:
       - name: Publish web app
         env:
           EXPO_PUBLIC_DEFAULT_TENANT_ID: 6f1b8d0e-0000-4000-8000-0000000a0001
-        if: contains(inputs.stacks, 'cmv-dev-app') && !inputs.prepare_identity_cutover && inputs.identity_recovery != 'pause'
-        working-directory: ${{ inputs.identity_recovery == 'restore' && 'rollback-e1' || '.' }}
+        if: contains(inputs.stacks, 'cmv-dev-app')
         run: |
           outputs="$(aws cloudformation describe-stacks --stack-name cmv-dev-app --query 'Stacks[0].Outputs' --output json)"
           bucket="$(echo "$outputs" | jq -r '.[] | select(.OutputKey=="WebBucket") | .OutputValue')"

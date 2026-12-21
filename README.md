@@ -44,7 +44,7 @@ Después:
 2. `cdk deploy cmv-platform-access` con el contexto de abajo. Ese stack se despliega siempre con las credenciales de quien lo ejecuta, nunca con un rol del bootstrap, y su nombre queda fuera de `cmv-dev-*` para que los roles del bootstrap no puedan operarlo. Crea el rol `cmv-platform-deploy`, la política de ejecución `cmv-platform-cfn-execution`, el permissions boundary de la app `cmv-platform-boundary` y el de los roles del bootstrap `cmv-platform-bootstrap-boundary`.
 3. `cdk bootstrap --qualifier cmvplat --cloudformation-execution-policies arn:aws:iam::<cuenta>:policy/cmv-platform-cfn-execution --custom-permissions-boundary cmv-platform-bootstrap-boundary --apply-permissions-boundary-to-all-roles`. El boundary impide que los roles del bootstrap operen stacks ajenos, que conservan sus propios roles de servicio, y luego `cdk deploy cmv-dev-certificates` con el mismo contexto.
 4. Crear el parámetro de claves de sesión (ver Configuración).
-5. Definir las variables del repositorio `CMV_DEPLOY_ACCOUNT_ID`, `CMV_PARENT_DOMAIN`, `CMV_HOSTED_ZONE_ID` y `CMV_ALARM_EMAIL` y desplegar con el workflow manual `Deploy` desde `master`; sin ellas, o con un stack desconocido, el workflow se detiene antes del synth. Si la primera creación de `cmv-dev-app` falla, el workflow rechaza el reintento con el marcador `None`: un administrador borra ese stack antes de repetir.
+5. Definir las variables del repositorio `CMV_DEPLOY_ACCOUNT_ID`, `CMV_PARENT_DOMAIN`, `CMV_HOSTED_ZONE_ID` y `CMV_ALARM_EMAIL` y desplegar con el workflow manual `Deploy` desde `master`; sin ellas, o con un stack desconocido, el workflow se detiene antes del synth. Si falla la primera creación de `cmv-dev-app`, conviene borrar ese stack con credenciales de administrador antes de repetir, porque puede dejar recursos con nombre fijo.
 6. Cargar los tenants sintéticos de DEV a través del caso de uso `ProvisionTenant`: `uv run python -m organizations.adapters.simulated.seed_synthetic_tenants --table cmv-dev-organizations --region us-east-1`. El comando rechaza cualquier tabla que no sea la de Organizations en DEV y se puede repetir.
 
 El rol de ejecución solo administra recursos `cmv-dev-*`, los registros de `app-dev` y `api-dev` con sus validaciones de certificado, y roles que lleven el boundary; niega cambios sobre distribuciones, pools de Cognito y certificados sin la etiqueta `Project=CmvPlatform`. API Gateway queda abierto a nivel de servicio. Los roles de la app llevan siempre el boundary.
@@ -57,7 +57,6 @@ Cambiar `parentDomain` reemplaza los certificados, que `cmv-dev-app` importa por
 
 | Clave | Dónde | Uso |
 |---|---|---|
-| `cognitoDomainPrefix` | Contexto de CDK (opcional) | Prefijo del dominio legado mientras se prepara el corte de E1. Por defecto `cmv-dev-platform` |
 | `parentDomain` | Contexto de CDK | Dominio padre de `app-dev` y `api-dev`. Sin él se usa el dominio sintético `cmvplatform.example`, válido solo para synth y tests; `hostedZoneId` sin `parentDomain` falla. |
 | `hostedZoneId` | Contexto de CDK (opcional) | Zona Route 53 de `parentDomain`. Con él, `cmv-dev-certificates` emite y valida por DNS los certificados de `app-dev` y `api-dev`; sin él no hay dominios propios |
 | `githubRepository` | Contexto de CDK (opcional) | Sujeto inmutable `dueño@idDueño/repositorio@idRepositorio` en el que confía el rol `cmv-platform-deploy` (`gh api repos/<dueño>/<repo>/actions/oidc/customization/sub`). Sin él no se sintetiza `cmv-platform-access`; con él también se exige `hostedZoneId` |
@@ -70,23 +69,6 @@ Cambiar `parentDomain` reemplaza los certificados, que `cmv-dev-app` importa por
 | `CMV_EDGE_ORIGIN_PROOF` | Secreto GitHub Actions | Valor aleatorio base64url de al menos 43 caracteres. El workflow lo pasa como parámetro NoEcho a CloudFront y al BFF de DEV |
 
 Rotar la clave de sesión: agregar una clave nueva al JSON, cambiar `activeKeyId`, publicar una versión nueva de la Lambda para que todas las instancias lean el mismo juego de claves, y retirar la anterior cuando venzan las sesiones emitidas con ella (12 horas en web y hasta 30 días en móvil). Una sesión sellada con una clave retirada responde 401 y se borra.
-
-## Corte de identidad de E1 a E2b en DEV
-
-Histórico: la cuenta actual nació con E2b y `verify-identity-phase.sh` rechaza esta fase.
-
-1. Confirmar que el pool mantiene correo como nombre de usuario, y verificar que las cuentas sean compatibles con la normalización del correo. Proveer el secreto `CMV_EDGE_ORIGIN_PROOF` en el registro de secretos del workflow. El corte requiere autorización explícita.
-2. Ejecutar `Deploy` con `cmv-dev-identity cmv-dev-app` y `prepare_identity_cutover` activado. El BFF ya importa el cliente móvil nuevo. Se conservan temporalmente los exports del cliente y dominio legados para que CloudFormation pueda retirar los imports antiguos. Durante esta fase la autenticación nueva permanece cerrada.
-3. Ejecutar los mismos stacks con `prepare_identity_cutover` desactivado. CloudFormation retira el cliente móvil público y el dominio de E1 antes de activar las rutas nuevas, y publica la app web. Se requiere volver a iniciar sesión.
-4. Verificar el registro sintético, el inicio de sesión, la sesión móvil y el alta desde la app.
-
-### Reversión a E1
-
-No disponible: la revisión de E1 usa otras direcciones y la cuenta actual nunca la tuvo. `verify-identity-phase.sh` rechaza también `pause` y `restore` antes de cambiar AWS. Los pasos siguientes quedan como referencia hasta retirar esa maquinaria.
-
-1. Ejecutar `Deploy` desde `master` con `identity_recovery=pause`, `stacks=cmv-dev-app` y `prepare_identity_cutover=false`. AppStack conserva el cliente móvil directo y publica el marcador `paused` con las rutas de identidad E2b cerradas.
-2. Ejecutar `Deploy` con `identity_recovery=restore`, `stacks=cmv-dev-identity cmv-dev-app` y `prepare_identity_cutover=false`. El workflow verifica el cierre por HTTPS, aplica el puente de Identity con los exports de ambas revisiones, restaura AppStack de E1 y por último restaura IdentityStack de E1 desde el SHA fijo. Publica la web E1 después de verificar la redirección de inicio de sesión.
-3. Probar inicio y renovación de una cuenta sintética existente. Para móvil, volver a compilar E1 con `EXPO_PUBLIC_MOBILE_API_BASE_URL`, `EXPO_PUBLIC_COGNITO_ISSUER` y el nuevo `EXPO_PUBLIC_MOBILE_CLIENT_ID` del cliente legado recreado. La reversión conserva el pool y deja cerrado el autorregistro de E1 en DEV.
 
 ## Reglas
 
