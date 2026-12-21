@@ -68,6 +68,7 @@ def test_execution_policy_bounds_new_roles_and_limits_dns_to_platform_records() 
     assert ":alarm:cmv-dev-*" in execution
     assert '"sns:*"' in execution
     assert ":event-source-mapping:*" in execution
+    assert '"logger.cloudfront.amazonaws.com"' in execution
 
 
 def test_bootstrap_boundary_limits_cloudformation_to_platform_stacks() -> None:

@@ -5,9 +5,6 @@ marker="$2"
 stacks="$3"
 
 case "$phase:$marker" in
-  prepare:None|prepare:true)
-    [[ "$stacks" == *cmv-dev-identity* && "$stacks" == *cmv-dev-app* ]]
-    ;;
   activate:true|activate:absent)
     [[ "$stacks" == *cmv-dev-identity* && "$stacks" == *cmv-dev-app* ]]
     ;;

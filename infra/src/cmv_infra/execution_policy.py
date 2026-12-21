@@ -38,6 +38,7 @@ LOG_DELIVERY_ACTIONS: Final = (
 SERVICE_LINKED_ROLES: Final = (
     "ops.apigateway.amazonaws.com",
     "delivery.logs.amazonaws.com",
+    "logger.cloudfront.amazonaws.com",
     "replication.dynamodb.amazonaws.com",
 )
 ALARM_ACTIONS: Final = (

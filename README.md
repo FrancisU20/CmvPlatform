@@ -44,7 +44,7 @@ Después:
 2. `cdk deploy cmv-platform-access` con el contexto de abajo. Ese stack se despliega siempre con las credenciales de quien lo ejecuta, nunca con un rol del bootstrap, y su nombre queda fuera de `cmv-dev-*` para que los roles del bootstrap no puedan operarlo. Crea el rol `cmv-platform-deploy`, la política de ejecución `cmv-platform-cfn-execution`, el permissions boundary de la app `cmv-platform-boundary` y el de los roles del bootstrap `cmv-platform-bootstrap-boundary`.
 3. `cdk bootstrap --qualifier cmvplat --cloudformation-execution-policies arn:aws:iam::<cuenta>:policy/cmv-platform-cfn-execution --custom-permissions-boundary cmv-platform-bootstrap-boundary --apply-permissions-boundary-to-all-roles`. El boundary impide que los roles del bootstrap operen stacks ajenos, que conservan sus propios roles de servicio, y luego `cdk deploy cmv-dev-certificates` con el mismo contexto.
 4. Crear el parámetro de claves de sesión (ver Configuración).
-5. Definir las variables del repositorio `CMV_DEPLOY_ACCOUNT_ID`, `CMV_PARENT_DOMAIN`, `CMV_HOSTED_ZONE_ID` y `CMV_ALARM_EMAIL` y desplegar con el workflow manual `Deploy` desde `master`; sin ellas, o con un stack desconocido, el workflow se detiene antes del synth.
+5. Definir las variables del repositorio `CMV_DEPLOY_ACCOUNT_ID`, `CMV_PARENT_DOMAIN`, `CMV_HOSTED_ZONE_ID` y `CMV_ALARM_EMAIL` y desplegar con el workflow manual `Deploy` desde `master`; sin ellas, o con un stack desconocido, el workflow se detiene antes del synth. Si la primera creación de `cmv-dev-app` falla, el workflow rechaza el reintento con el marcador `None`: un administrador borra ese stack antes de repetir.
 6. Cargar los tenants sintéticos de DEV a través del caso de uso `ProvisionTenant`: `uv run python -m organizations.adapters.simulated.seed_synthetic_tenants --table cmv-dev-organizations --region us-east-1`. El comando rechaza cualquier tabla que no sea la de Organizations en DEV y se puede repetir.
 
 El rol de ejecución solo administra recursos `cmv-dev-*`, los registros de `app-dev` y `api-dev` con sus validaciones de certificado, y roles que lleven el boundary; niega cambios sobre distribuciones, pools de Cognito y certificados sin la etiqueta `Project=CmvPlatform`. API Gateway queda abierto a nivel de servicio. Los roles de la app llevan siempre el boundary.
@@ -73,6 +73,8 @@ Rotar la clave de sesión: agregar una clave nueva al JSON, cambiar `activeKeyId
 
 ## Corte de identidad de E1 a E2b en DEV
 
+Histórico: la cuenta actual nació con E2b y `verify-identity-phase.sh` rechaza esta fase.
+
 1. Confirmar que el pool mantiene correo como nombre de usuario, y verificar que las cuentas sean compatibles con la normalización del correo. Proveer el secreto `CMV_EDGE_ORIGIN_PROOF` en el registro de secretos del workflow. El corte requiere autorización explícita.
 2. Ejecutar `Deploy` con `cmv-dev-identity cmv-dev-app` y `prepare_identity_cutover` activado. El BFF ya importa el cliente móvil nuevo. Se conservan temporalmente los exports del cliente y dominio legados para que CloudFormation pueda retirar los imports antiguos. Durante esta fase la autenticación nueva permanece cerrada.
 3. Ejecutar los mismos stacks con `prepare_identity_cutover` desactivado. CloudFormation retira el cliente móvil público y el dominio de E1 antes de activar las rutas nuevas, y publica la app web. Se requiere volver a iniciar sesión.
@@ -80,7 +82,7 @@ Rotar la clave de sesión: agregar una clave nueva al JSON, cambiar `activeKeyId
 
 ### Reversión a E1
 
-No disponible: la revisión de E1 usa otras direcciones y la cuenta actual nunca la tuvo. `verify-identity-phase.sh` rechaza `pause` y `restore` antes de cambiar AWS. Los pasos siguientes quedan como referencia hasta retirar esa maquinaria.
+No disponible: la revisión de E1 usa otras direcciones y la cuenta actual nunca la tuvo. `verify-identity-phase.sh` rechaza también `pause` y `restore` antes de cambiar AWS. Los pasos siguientes quedan como referencia hasta retirar esa maquinaria.
 
 1. Ejecutar `Deploy` desde `master` con `identity_recovery=pause`, `stacks=cmv-dev-app` y `prepare_identity_cutover=false`. AppStack conserva el cliente móvil directo y publica el marcador `paused` con las rutas de identidad E2b cerradas.
 2. Ejecutar `Deploy` con `identity_recovery=restore`, `stacks=cmv-dev-identity cmv-dev-app` y `prepare_identity_cutover=false`. El workflow verifica el cierre por HTTPS, aplica el puente de Identity con los exports de ambas revisiones, restaura AppStack de E1 y por último restaura IdentityStack de E1 desde el SHA fijo. Publica la web E1 después de verificar la redirección de inicio de sesión.

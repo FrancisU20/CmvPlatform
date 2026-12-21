@@ -11,7 +11,7 @@ RELEASE_STACKS = "cmv-dev-identity cmv-dev-app"
 @pytest.mark.parametrize(
     ("phase", "marker", "stacks", "allowed"),
     [
-        ("prepare", "None", RELEASE_STACKS, True),
+        ("prepare", "None", RELEASE_STACKS, False),
         ("prepare", "paused", RELEASE_STACKS, False),
         ("prepare", "false", RELEASE_STACKS, False),
         ("activate", "true", RELEASE_STACKS, True),
